@@ -6,10 +6,8 @@ target-version = "py311"
 line-length = 88
 
 # vendored/pysnr is kept close to upstream so that local changes read as
-# a diff against it.  instruments is the ee-instruments submodule, which
-# is linted by its own CI.
+# a diff against it.
 extend-exclude = [
-    "instruments",
     "vendored",
 ]
 

@@ -80,14 +80,10 @@ For acquisition the code supports:
 
 ## Running
 
-Dependencies are managed with [uv](https://docs.astral.sh/uv/).  The
-instrument drivers come from a submodule, so clone recursively:
-
-```
-git clone --recurse-submodules https://github.com/charlieh0tel/sinad_meter.git
-```
-
-(For an existing clone, `git submodule update --init`.)
+Dependencies are managed with [uv](https://docs.astral.sh/uv/), including
+the instrument drivers, which come from
+[ee-instruments](https://github.com/charlieh0tel/ee-instruments) pinned
+to a commit in `pyproject.toml`.
 
 The environment is created on demand, so there is nothing to install
 first:
