@@ -1,7 +1,7 @@
 import pyvisa
+from ee_instruments import rs_smb100a
 
 import siggen
-from instruments import rs_smb100a
 
 
 class RhodeSchwarzSMB100A:

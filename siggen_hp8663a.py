@@ -1,7 +1,7 @@
 import pyvisa
+from ee_instruments import hp_8662a
 
 import siggen
-from instruments import hp_8662a
 
 
 class HP8663A:

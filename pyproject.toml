@@ -6,6 +6,7 @@ readme = "README.md"
 license = { file = "LICENSE" }
 requires-python = ">=3.11"
 dependencies = [
+    "ee-instruments",
     "matplotlib",
     "numpy",
     "pandas",
@@ -21,6 +22,9 @@ dependencies = [
 
 [tool.uv]
 package = false
+
+[tool.uv.sources]
+ee-instruments = { git = "https://github.com/charlieh0tel/ee-instruments", rev = "3fd074d3a39ebcbf303a62ba5f3aecbb366f4bdf" }
 
 [dependency-groups]
 dev = [
@@ -54,14 +58,14 @@ strict = true
 # Check against the requires-python floor, whatever interpreter runs mypy.
 python_version = "3.11"
 files = ["."]
-# Same exclusions as ruff.toml: vendored/pysnr stays close to upstream and
-# instruments is the ee-instruments submodule.  Both are still followed for
-# the types of what they export, but their own errors are not reported here.
-exclude = ["^instruments/", "^vendored/"]
-untyped_calls_exclude = ["vendored", "instruments"]
+# Same exclusion as ruff.toml: vendored/pysnr stays close to upstream.  It
+# is still followed for the types of what it exports, but its own errors
+# are not reported here.
+exclude = ["^vendored/"]
+untyped_calls_exclude = ["vendored"]
 
 [[tool.mypy.overrides]]
-module = ["vendored.*", "instruments.*"]
+module = ["vendored.*"]
 follow_imports = "silent"
 implicit_reexport = true
 
