@@ -65,26 +65,20 @@ def _open_keithley(
         keithley_2015.Keithley2015: the opened meter
     """
     # open() clears the device, drains its error queue, and sets a 10 s
-    # timeout.  The driver no longer has a reset(), so reset by hand.
+    # timeout.
     meter = keithley_2015.Keithley2015(resource_manager, resource_name).open()
-    meter.write("*RST")
-    meter.write(":SENS:FUNC 'dist'")
-    meter.write(":SENS:DIST:TYPE SINAD")
-    meter.write(":SENS:DIST:SFIL NONE")
-    meter.write(":SENS:DIST:FREQ:AUTO ON")
-    meter.write(":SENS:DIST:SFIL NONE")  # CCITT?
-    meter.write(":SENS:DIST:RANG:AUTO ON")
-    meter.write(":UNIT:DIST DB")
-    # LCO/HCO are the Keithley's low and high cutoffs, i.e. the passband
-    # edges, matching hpf_cutoff and lpf_cutoff respectively.
-    if hpf_cutoff is not None:
-        assert hpf_cutoff >= 20
-        meter.write(f":SENS:DIST:LCO {int(hpf_cutoff)}")
-        meter.write(":SENS:DIST:LCO:STATE ON")
-    if lpf_cutoff is not None:
-        assert lpf_cutoff <= 50_000
-        meter.write(f":SENS:DIST:HCO {int(lpf_cutoff)}")
-        meter.write(":SENS:DIST:HCO:STATE ON")
+    meter.reset()
+    # AUTO, not the default ACQUIRE: every reading also records the
+    # frequency the meter found, as a check on the tone, and acquiring it
+    # once would freeze that.  The low and high cutoffs are the passband
+    # edges, matching hpf_cutoff and lpf_cutoff.  Each setting is read
+    # back, so one the meter refuses or clips raises ScpiError.
+    meter.configure_distortion(
+        keithley_2015.Distortion.SINAD,
+        fundamental=keithley_2015.Fundamental.AUTO,
+        low_cutoff_hz=hpf_cutoff,
+        high_cutoff_hz=lpf_cutoff,
+    )
     return meter
 
 
@@ -196,7 +190,7 @@ def run(
                         keithley_sinad_dB = float("nan")
                     keithley_sinad_dB_readings.append(keithley_sinad_dB)
 
-                    keithley_freq_Hz = float(keithley_meter.query(":SENS:DIST:FREQ?"))
+                    keithley_freq_Hz = keithley_meter.fundamental_hz()
                     if keithley_freq_Hz > 1e6:
                         keithley_freq_Hz = float("nan")
                     keithley_freq_Hz_readings.append(keithley_freq_Hz)
