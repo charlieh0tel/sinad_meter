@@ -7,12 +7,12 @@ from collections.abc import Sequence
 import numpy as np
 import pandas as pd
 import pyvisa
+from ee_instruments import keithley_2015
 
 import filters
 import siggen as siggen_pkg
 import sinad as sinad_pkg
 import source as source_pkg
-from instruments import keithley_2015
 
 DEFAULT_KEITHLEY_2015_RESOURCE = "TCPIP::e5810a::gpib0,22::INSTR"
 
@@ -64,14 +64,10 @@ def _open_keithley(
     Returns:
         keithley_2015.Keithley2015: the opened meter
     """
-    # The driver is untyped, so open() would otherwise be Any.
-    meter: keithley_2015.Keithley2015 = keithley_2015.Keithley2015(
-        resource_manager, resource_name
-    ).open()
-    # Set by open(), but declared Optional for the closed state.
-    assert meter.inst is not None
-    meter.inst.timeout = 10e3
-    meter.reset()
+    # open() clears the device, drains its error queue, and sets a 10 s
+    # timeout.  The driver no longer has a reset(), so reset by hand.
+    meter = keithley_2015.Keithley2015(resource_manager, resource_name).open()
+    meter.write("*RST")
     meter.write(":SENS:FUNC 'dist'")
     meter.write(":SENS:DIST:TYPE SINAD")
     meter.write(":SENS:DIST:SFIL NONE")

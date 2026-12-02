@@ -4,6 +4,7 @@ from typing import cast
 
 import pytest
 import pyvisa
+from ee_instruments import scpi
 
 import auto_sinad
 import siggen
@@ -91,19 +92,50 @@ def test_hp8663a_applies_power_while_output_is_on(
 
 
 class FakeSCPI:
+    """
+    A SCPI instrument that takes every setting and reads it back.
+
+    It implements ee_instruments.scpi.Resource, so a query arrives as a
+    write of the header with "?" and then a read.  The driver checks
+    *OPC? and the error queue after each batch of settings; both report
+    success.
+    """
+
     def __init__(self, overrides: dict[str, str] | None = None) -> None:
         self.settings: dict[str, str] = {}
         self.overrides = overrides or {}
+        self.answer: str | None = None
+        self.timeout = 10e3
+        self.read_termination = "\n"
+        self.write_termination = "\n"
 
-    def write(self, command: str) -> None:
-        (header, value) = command.split(" ")
-        self.settings[header] = value
+    def write(self, message: str) -> int:
+        if message.endswith("?"):
+            self.answer = self._answer(message.removesuffix("?"))
+        else:
+            (header, value) = message.split(" ")
+            self.settings[header] = value
+        return len(message)
 
-    def query(self, query: str) -> str:
-        header = query.rstrip("?")
+    def _answer(self, header: str) -> str:
+        if header == "*OPC":
+            return "1"
+        if header == "SYST:ERR":
+            return '0,"No error"'
         if header in self.overrides:
             return self.overrides[header]
         return {"ON": "1"}.get(self.settings[header], self.settings[header])
+
+    def read(self) -> str:
+        assert self.answer is not None, "read without a query"
+        (answer, self.answer) = (self.answer, None)
+        return answer
+
+    def clear(self) -> None:
+        self.answer = None
+
+    def close(self) -> None:
+        pass
 
 
 def make_rs_smb100a(inst: FakeSCPI) -> siggen_rs_smb100a.RhodeSchwarzSMB100A:
@@ -126,7 +158,7 @@ def test_rs_smb100a_sets_internal_fm() -> None:
 def test_rs_smb100a_refuses_fm_it_did_not_take() -> None:
     # As when the deviation exceeds what the carrier allows.
     inst = FakeSCPI(overrides={":FM:DEV": "2000.0"})
-    with pytest.raises(ValueError, match="FM:DEV"):
+    with pytest.raises(scpi.ScpiError, match="FM deviation"):
         make_rs_smb100a(inst).set_fm(1000.0, 3000.0)
 
 
