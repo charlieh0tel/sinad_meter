@@ -11,13 +11,11 @@ dependencies = [
     "numpy",
     "pandas",
     "pydwf",
-    "python-vxi11>=0.9",
     "pyvisa",
     "pyvisa-py[serial]>=0.8.1",
     "registries",
     "scipy",
     "sounddevice",
-    "standard-xdrlib>=3.13.0 ; python_full_version >= '3.13'",
 ]
 
 [tool.uv]

@@ -1734,14 +1734,12 @@ dependencies = [
     { name = "numpy", version = "2.5.4", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.12'" },
     { name = "pandas" },
     { name = "pydwf" },
-    { name = "python-vxi11" },
     { name = "pyvisa" },
     { name = "pyvisa-py", extra = ["serial"] },
     { name = "registries" },
     { name = "scipy", version = "1.17.1", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.12'" },
     { name = "scipy", version = "1.18.1", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.12'" },
     { name = "sounddevice" },
-    { name = "standard-xdrlib", marker = "python_full_version >= '3.13'" },
 ]
 
 [package.dev-dependencies]
@@ -1762,13 +1760,11 @@ requires-dist = [
     { name = "numpy" },
     { name = "pandas" },
     { name = "pydwf" },
-    { name = "python-vxi11", specifier = ">=0.9" },
     { name = "pyvisa" },
     { name = "pyvisa-py", extras = ["serial"], specifier = ">=0.8.1" },
     { name = "registries" },
     { name = "scipy" },
     { name = "sounddevice" },
-    { name = "standard-xdrlib", marker = "python_full_version >= '3.13'", specifier = ">=3.13.0" },
 ]
 
 [package.metadata.requires-dev]
