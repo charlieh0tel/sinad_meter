@@ -383,7 +383,7 @@ wheels = [
 [[package]]
 name = "ee-instruments"
 version = "0.1.0"
-source = { git = "https://github.com/charlieh0tel/ee-instruments?rev=3fd074d3a39ebcbf303a62ba5f3aecbb366f4bdf#3fd074d3a39ebcbf303a62ba5f3aecbb366f4bdf" }
+source = { git = "https://github.com/charlieh0tel/ee-instruments?rev=31161c260f194dc40549c8e0d9f673129e596b74#31161c260f194dc40549c8e0d9f673129e596b74" }
 dependencies = [
     { name = "numpy", version = "2.4.6", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.12'" },
     { name = "numpy", version = "2.5.4", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.12'" },
@@ -1755,7 +1755,7 @@ dev = [
 
 [package.metadata]
 requires-dist = [
-    { name = "ee-instruments", git = "https://github.com/charlieh0tel/ee-instruments?rev=3fd074d3a39ebcbf303a62ba5f3aecbb366f4bdf" },
+    { name = "ee-instruments", git = "https://github.com/charlieh0tel/ee-instruments?rev=31161c260f194dc40549c8e0d9f673129e596b74" },
     { name = "matplotlib" },
     { name = "numpy" },
     { name = "pandas" },
