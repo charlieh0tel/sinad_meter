@@ -176,6 +176,13 @@ def test_rs_smb100a_sets_internal_fm() -> None:
     }
 
 
+def test_rs_smb100a_refuses_fm_it_did_not_take() -> None:
+    # As when the deviation is clipped to the carrier's limit.
+    inst = FakeSCPI(overrides={":FM:DEV": "+2.000000E+03"})
+    with pytest.raises(scpi.SettingsMismatch, match="FM"):
+        make_rs_smb100a(inst).set_fm(1000.0, 3000.0)
+
+
 def test_rs_smb100a_raises_on_fm_it_refused() -> None:
     # As when the deviation exceeds what the carrier allows.
     inst = FakeSCPI(refuse={":FM:DEV": '-222,"Data out of range"'})
@@ -191,8 +198,16 @@ class FakeResourceManager:
         return self.inst
 
 
-# As a 2015 answers the fundamental's frequency, a SCPI number.
-KEITHLEY_ANSWERS = {":SENS:DIST:FREQ": "+1.00012E+03"}
+# As a 2015 answers: a string in double quotes, short forms, SCPI numbers.
+KEITHLEY_ANSWERS = {
+    ":SENS:FUNC": '"DIST"',
+    ":SENS:DIST:SFIL": "NONE",
+    ":SENS:DIST:TYPE": "SINAD",
+    ":UNIT:DIST": "DB",
+    ":SENS:DIST:LCO": "+2.00000E+02",
+    ":SENS:DIST:HCO": "+4.00000E+03",
+    ":SENS:DIST:FREQ": "+1.00012E+03",
+}
 
 
 def test_open_keithley_measures_sinad_in_the_passband() -> None:
@@ -217,6 +232,28 @@ def test_open_keithley_measures_sinad_in_the_passband() -> None:
         ":SENS:DIST:HCO:STAT": "ON",
     }
     assert meter.fundamental_hz() == 1000.12
+
+
+def test_open_keithley_refuses_a_cutoff_it_clipped() -> None:
+    inst = FakeSCPI(overrides=KEITHLEY_ANSWERS | {":SENS:DIST:LCO": "+2.00000E+01"})
+    with pytest.raises(scpi.SettingsMismatch, match="LCO"):
+        auto_sinad._open_keithley(
+            cast(pyvisa.ResourceManager, FakeResourceManager(inst)),
+            "unused",
+            10.0,
+            4000.0,
+        )
+
+
+def test_open_keithley_refuses_a_function_it_did_not_take() -> None:
+    inst = FakeSCPI(overrides=KEITHLEY_ANSWERS | {":SENS:FUNC": '"VOLT:AC"'})
+    with pytest.raises(scpi.SettingsMismatch, match="SENS:FUNC"):
+        auto_sinad._open_keithley(
+            cast(pyvisa.ResourceManager, FakeResourceManager(inst)),
+            "unused",
+            200.0,
+            4000.0,
+        )
 
 
 def test_open_keithley_raises_on_a_cutoff_it_refused() -> None:
