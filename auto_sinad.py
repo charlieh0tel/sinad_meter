@@ -143,15 +143,20 @@ def run(
     hpf_cutoff = 200.0
     lpf_cutoff = 4000.0
 
-    rm = pyvisa.ResourceManager("@py")
+    # The backend follows the resource: the Agilent 82357 adapters' for a
+    # GPIB board's, pyvisa-py's for any other.
+    siggen_resource_name = siggen_resource_name or siggen_class.default_resource
     siggen_resource = siggen_class(
-        rm, siggen_resource_name or siggen_class.default_resource
+        scpi.resource_manager(siggen_resource_name), siggen_resource_name
     )
 
     keithley_meter = None
     if keithley_resource_name:
         keithley_meter = _open_keithley(
-            rm, keithley_resource_name, hpf_cutoff, lpf_cutoff
+            scpi.resource_manager(keithley_resource_name),
+            keithley_resource_name,
+            hpf_cutoff,
+            lpf_cutoff,
         )
 
     sample_frequency = source_args.sample_frequency
