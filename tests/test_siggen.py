@@ -235,12 +235,12 @@ def test_open_keithley_measures_sinad_in_the_passband() -> None:
 
 
 def test_open_keithley_refuses_a_cutoff_it_clipped() -> None:
-    inst = FakeSCPI(overrides=KEITHLEY_ANSWERS | {":SENS:DIST:LCO": "+2.00000E+01"})
+    inst = FakeSCPI(overrides=KEITHLEY_ANSWERS | {":SENS:DIST:LCO": "+2.50000E+01"})
     with pytest.raises(scpi.SettingsMismatch, match="LCO"):
         auto_sinad._open_keithley(
             cast(pyvisa.ResourceManager, FakeResourceManager(inst)),
             "unused",
-            10.0,
+            25.5,
             4000.0,
         )
 
@@ -262,7 +262,7 @@ def test_open_keithley_raises_on_a_cutoff_it_refused() -> None:
         auto_sinad._open_keithley(
             cast(pyvisa.ResourceManager, FakeResourceManager(inst)),
             "unused",
-            10.0,
+            200.0,
             4000.0,
         )
 

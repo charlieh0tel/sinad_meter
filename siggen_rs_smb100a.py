@@ -28,7 +28,7 @@ class RhodeSchwarzSMB100A:
         self.driver.set_fm(rate_hz=rate_Hz, deviation_hz=deviation_Hz)
         # The driver reads nothing back, and the generator may clip a
         # deviation beyond the carrier's limit without queuing an error.
-        expected = rs_smb100a.Fm(
+        expected = rs_smb100a.FmState(
             on=True,
             source=rs_smb100a.FmSource.INTERNAL,
             rate_hz=rate_Hz,
