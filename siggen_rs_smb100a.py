@@ -25,7 +25,7 @@ class RhodeSchwarzSMB100A:
         self.driver.set_frequency(frequency_Hz)
 
     def set_fm(self, rate_Hz: float, deviation_Hz: float) -> None:
-        self.driver.set_fm(rate_Hz, deviation_Hz)
+        self.driver.set_fm(rate_hz=rate_Hz, deviation_hz=deviation_Hz)
 
     def set_power(self, power_dBm: float) -> None:
         self.driver.set_power(power_dBm)
