@@ -71,8 +71,8 @@ def _open_keithley(
     # AUTO, not the default ACQUIRE: every reading also records the
     # frequency the meter found, as a check on the tone, and acquiring it
     # once would freeze that.  The low and high cutoffs are the passband
-    # edges, matching hpf_cutoff and lpf_cutoff.  Each setting is read
-    # back, so one the meter refuses or clips raises ScpiError.
+    # edges, matching hpf_cutoff and lpf_cutoff.  A setting the meter
+    # refuses raises ScpiError; nothing is read back.
     meter.configure_distortion(
         keithley_2015.Distortion.SINAD,
         fundamental=keithley_2015.Fundamental.AUTO,

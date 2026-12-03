@@ -94,20 +94,26 @@ def test_hp8663a_applies_power_while_output_is_on(
 
 class FakeSCPI:
     """
-    A SCPI instrument that takes every setting and reads it back.
+    A SCPI instrument that takes every setting, except those it refuses.
 
     It implements ee_instruments.scpi.Resource, so a query arrives as a
     write of the header with "?" and then a read.  The driver checks
-    *OPC? and the error queue after each batch of settings; both report
-    success.  A read with no query pending times out, as the driver's
-    flush on open expects.
+    *OPC? and the error queue after each batch of settings.  Setting a
+    header in `refuse` queues its error.  A read with no query pending
+    times out, as the driver's flush on open expects.
     """
 
-    def __init__(self, overrides: dict[str, str] | None = None) -> None:
+    def __init__(
+        self,
+        overrides: dict[str, str] | None = None,
+        refuse: dict[str, str] | None = None,
+    ) -> None:
         self.settings: dict[str, str] = {}
         # Commands without a value, such as *RST, in the order sent.
         self.commands: list[str] = []
         self.overrides = overrides or {}
+        self.refuse = refuse or {}
+        self.errors: list[str] = []
         self.answer: str | None = None
         self.timeout = 10e3
         self.read_termination = "\n"
@@ -119,6 +125,8 @@ class FakeSCPI:
         elif " " in message:
             (header, value) = message.split(" ")
             self.settings[header] = value
+            if header in self.refuse:
+                self.errors.append(self.refuse[header])
         else:
             self.commands.append(message)
         return len(message)
@@ -127,7 +135,7 @@ class FakeSCPI:
         if header == "*OPC":
             return "1"
         if header == "SYST:ERR":
-            return '0,"No error"'
+            return self.errors.pop(0) if self.errors else '0,"No error"'
         if header in self.overrides:
             return self.overrides[header]
         return {"ON": "1"}.get(self.settings[header], self.settings[header])
@@ -137,6 +145,12 @@ class FakeSCPI:
             raise pyvisa.errors.VisaIOError(StatusCode.error_timeout)
         (answer, self.answer) = (self.answer, None)
         return answer
+
+    def write_raw(self, message: bytes) -> int:
+        return self.write(message.decode())
+
+    def read_bytes(self, count: int) -> bytes:
+        return self.read().encode()[:count]
 
     def clear(self) -> None:
         self.answer = None
@@ -155,17 +169,17 @@ def test_rs_smb100a_sets_internal_fm() -> None:
     inst = FakeSCPI()
     make_rs_smb100a(inst).set_fm(1000.0, 3000.0)
     assert inst.settings == {
-        ":FM:SOUR": "INT",
+        ":FM:SOUR": "INTernal",
         ":LFO:FREQ": "1000.0",
         ":FM:DEV": "3000.0",
         ":FM:STAT": "ON",
     }
 
 
-def test_rs_smb100a_refuses_fm_it_did_not_take() -> None:
+def test_rs_smb100a_raises_on_fm_it_refused() -> None:
     # As when the deviation exceeds what the carrier allows.
-    inst = FakeSCPI(overrides={":FM:DEV": "2000.0"})
-    with pytest.raises(scpi.ScpiError, match="FM deviation"):
+    inst = FakeSCPI(refuse={":FM:DEV": '-222,"Data out of range"'})
+    with pytest.raises(scpi.ScpiError, match="out of range"):
         make_rs_smb100a(inst).set_fm(1000.0, 3000.0)
 
 
@@ -177,8 +191,8 @@ class FakeResourceManager:
         return self.inst
 
 
-# As a 2015 answers: a string in double quotes, short forms, SCPI numbers.
-KEITHLEY_ANSWERS = {":SENS:FUNC": '"DIST"', ":SENS:DIST:FREQ": "+1.00012E+03"}
+# As a 2015 answers the fundamental's frequency, a SCPI number.
+KEITHLEY_ANSWERS = {":SENS:DIST:FREQ": "+1.00012E+03"}
 
 
 def test_open_keithley_measures_sinad_in_the_passband() -> None:
@@ -205,9 +219,9 @@ def test_open_keithley_measures_sinad_in_the_passband() -> None:
     assert meter.fundamental_hz() == 1000.12
 
 
-def test_open_keithley_refuses_a_cutoff_it_clipped() -> None:
-    inst = FakeSCPI(overrides=KEITHLEY_ANSWERS | {":SENS:DIST:LCO": "+2.00000E+01"})
-    with pytest.raises(scpi.ScpiError, match="low cutoff"):
+def test_open_keithley_raises_on_a_cutoff_it_refused() -> None:
+    inst = FakeSCPI(refuse={":SENS:DIST:LCO": '-222,"Parameter data out of range"'})
+    with pytest.raises(scpi.ScpiError, match="out of range"):
         auto_sinad._open_keithley(
             cast(pyvisa.ResourceManager, FakeResourceManager(inst)),
             "unused",
@@ -217,20 +231,41 @@ def test_open_keithley_refuses_a_cutoff_it_clipped() -> None:
 
 
 class FakeHPInst:
-    """A VXI-11 instrument answering MS and serial polls as told."""
+    """
+    An HP-IB instrument answering MS and serial polls as told.
+
+    It implements ee_instruments.scpi.Resource and PolledResource; the
+    driver sends its program codes as raw bytes.
+    """
 
     def __init__(self, status_bytes: Iterable[int]) -> None:
         self.sent: list[str] = []
         self.status_bytes = list(status_bytes)
+        self.timeout = 10e3
+        self.read_termination = "\n"
+        self.write_termination = "\n"
 
-    def write_raw(self, data: bytes) -> None:
-        self.sent.append(data.decode())
+    def write(self, message: str) -> int:
+        return self.write_raw(message.encode())
+
+    def write_raw(self, message: bytes) -> int:
+        self.sent.append(message.decode())
+        return len(message)
 
     def read(self) -> str:
         return "00,000,0\r\n"
 
+    def read_bytes(self, count: int) -> bytes:
+        return self.read().encode()[:count]
+
     def read_stb(self) -> int:
         return self.status_bytes.pop(0)
+
+    def clear(self) -> None:
+        pass
+
+    def close(self) -> None:
+        pass
 
 
 def make_hp8663a(inst: FakeHPInst) -> siggen_hp8663a.HP8663A:
