@@ -1,5 +1,5 @@
 import pyvisa
-from ee_instruments import rs_smb100a
+from ee_instruments import rs_smb100a, scpi
 
 import siggen
 
@@ -25,7 +25,18 @@ class RhodeSchwarzSMB100A:
         self.driver.set_frequency(frequency_Hz)
 
     def set_fm(self, rate_Hz: float, deviation_Hz: float) -> None:
-        self.driver.set_fm(rate_Hz, deviation_Hz)
+        self.driver.set_fm(rate_hz=rate_Hz, deviation_hz=deviation_Hz)
+        # The driver reads nothing back, and the generator may clip a
+        # deviation beyond the carrier's limit without queuing an error.
+        expected = rs_smb100a.FmState(
+            on=True,
+            source=rs_smb100a.FmSource.INTERNAL,
+            rate_hz=rate_Hz,
+            deviation_hz=deviation_Hz,
+        )
+        if (actual := self.driver.fm()) != expected:
+            mismatch = scpi.Mismatch("FM", str(expected), str(actual))
+            raise scpi.SettingsMismatch(self.driver.resource_name, [str(mismatch)])
 
     def set_power(self, power_dBm: float) -> None:
         self.driver.set_power(power_dBm)

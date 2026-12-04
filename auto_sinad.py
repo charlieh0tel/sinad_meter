@@ -7,7 +7,7 @@ from collections.abc import Sequence
 import numpy as np
 import pandas as pd
 import pyvisa
-from ee_instruments import keithley_2015
+from ee_instruments import keithley_2015, scpi
 
 import filters
 import siggen as siggen_pkg
@@ -71,14 +71,32 @@ def _open_keithley(
     # AUTO, not the default ACQUIRE: every reading also records the
     # frequency the meter found, as a check on the tone, and acquiring it
     # once would freeze that.  The low and high cutoffs are the passband
-    # edges, matching hpf_cutoff and lpf_cutoff.  Each setting is read
-    # back, so one the meter refuses or clips raises ScpiError.
+    # edges, matching hpf_cutoff and lpf_cutoff.  A setting the meter
+    # refuses raises ScpiError.
     meter.configure_distortion(
         keithley_2015.Distortion.SINAD,
         fundamental=keithley_2015.Fundamental.AUTO,
         low_cutoff_hz=hpf_cutoff,
         high_cutoff_hz=lpf_cutoff,
     )
+    # The driver reads nothing back, and a meter can clip a setting
+    # without queuing an error; every reading depends on these, so each
+    # is read back and a difference raises SettingsMismatch.
+    for header, keyword in ((":SENS:FUNC", "DISTortion"), (":SENS:DIST:SFIL", "NONE")):
+        if not scpi.same_keyword(keyword, answer := meter.query(f"{header}?")):
+            mismatch = scpi.Mismatch(header, keyword, answer)
+            raise scpi.SettingsMismatch(resource_name, [str(mismatch)])
+    meter.expect(keithley_2015.DISTORTION_TYPE, keithley_2015.Distortion.SINAD)
+    meter.expect(keithley_2015.DISTORTION_UNIT, keithley_2015.DistortionUnit.DB)
+    meter.expect(keithley_2015.DISTORTION_AUTO_RANGE, True)
+    meter.expect(keithley_2015.FUNDAMENTAL_AUTO, True)
+    for frequency, state, cutoff in (
+        (keithley_2015.LOW_CUTOFF_HZ, keithley_2015.LOW_CUTOFF_ON, hpf_cutoff),
+        (keithley_2015.HIGH_CUTOFF_HZ, keithley_2015.HIGH_CUTOFF_ON, lpf_cutoff),
+    ):
+        meter.expect(state, cutoff is not None)
+        if cutoff is not None:
+            meter.expect(frequency, cutoff)
     return meter
 
 
@@ -125,15 +143,20 @@ def run(
     hpf_cutoff = 200.0
     lpf_cutoff = 4000.0
 
-    rm = pyvisa.ResourceManager("@py")
+    # The backend follows the resource: the Agilent 82357 adapters' for a
+    # GPIB board's, pyvisa-py's for any other.
+    siggen_resource_name = siggen_resource_name or siggen_class.default_resource
     siggen_resource = siggen_class(
-        rm, siggen_resource_name or siggen_class.default_resource
+        scpi.resource_manager(siggen_resource_name), siggen_resource_name
     )
 
     keithley_meter = None
     if keithley_resource_name:
         keithley_meter = _open_keithley(
-            rm, keithley_resource_name, hpf_cutoff, lpf_cutoff
+            scpi.resource_manager(keithley_resource_name),
+            keithley_resource_name,
+            hpf_cutoff,
+            lpf_cutoff,
         )
 
     sample_frequency = source_args.sample_frequency

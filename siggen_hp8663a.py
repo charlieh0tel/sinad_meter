@@ -11,10 +11,9 @@ class HP8663A:
     default_resource = "TCPIP::e5810a::gpib0,25::INSTR"
 
     def __init__(
-        self, _resource_manager: pyvisa.ResourceManager, resource_name: str
+        self, resource_manager: pyvisa.ResourceManager, resource_name: str
     ) -> None:
-        # The driver speaks VXI-11 itself rather than through pyvisa.
-        self.driver = hp_8662a.HP8663A(resource_name)
+        self.driver = hp_8662a.HP8663A(resource_manager, resource_name)
         self.output_on = False
 
     def open(self) -> None:
@@ -27,7 +26,7 @@ class HP8663A:
         self.driver.set_frequency(frequency_Hz)
 
     def set_fm(self, rate_Hz: float, deviation_Hz: float) -> None:
-        self.driver.set_fm(rate_Hz, deviation_Hz)
+        self.driver.set_fm(rate_hz=rate_Hz, deviation_hz=deviation_Hz)
 
     def set_power(self, power_dBm: float) -> None:
         self.driver.set_power(power_dBm)

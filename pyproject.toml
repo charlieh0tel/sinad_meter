@@ -22,7 +22,7 @@ dependencies = [
 package = false
 
 [tool.uv.sources]
-ee-instruments = { git = "https://github.com/charlieh0tel/ee-instruments", rev = "4baaeb7ffae40b1f6ac1998b22e7cd8f54e0496a" }
+ee-instruments = { git = "https://github.com/charlieh0tel/ee-instruments", rev = "94f3d7ecb2abc3ae2bb317c9beec29a3287bfdd6" }
 
 [dependency-groups]
 dev = [
@@ -40,15 +40,6 @@ pythonpath = ["."]
 testpaths = ["tests"]
 filterwarnings = [
     "error",
-    # python-vxi11 0.9 (latest) imports the deprecated stdlib xdrlib.
-    "ignore:'xdrlib' is deprecated:DeprecationWarning:vxi11.rpc",
-    # On 3.13+, where xdrlib is gone, the standard-xdrlib backport warns instead.
-    "ignore:xdrlib was removed:DeprecationWarning:vxi11.rpc",
-    # ...and has a non-raw regex in vxi11.py, flagged when it is compiled.
-    # Compile-time warnings report the file path as the module.
-    # The category is omitted because it is a DeprecationWarning before 3.12.
-    # 3.14 prefixes the message with the offending escape, e.g. "\d" is an ...
-    "ignore:.*invalid escape sequence::.*/vxi11/vxi11",
 ]
 
 [tool.mypy]
