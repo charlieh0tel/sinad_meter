@@ -46,7 +46,7 @@ filterwarnings = [
 strict = true
 # Check against the requires-python floor, whatever interpreter runs mypy.
 python_version = "3.11"
-files = ["."]
+files = [".", ".github"]
 # Same exclusion as ruff.toml: vendored/pysnr stays close to upstream.  It
 # is still followed for the types of what it exports, but its own errors
 # are not reported here.
