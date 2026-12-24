@@ -305,18 +305,18 @@ def test_hp8663a_refuses_fm_it_rejected() -> None:
         make_hp8663a(inst).set_fm(1000.0, 30e3)
 
 
-def test_hp8663a_sends_each_level_once_while_on() -> None:
+def test_hp8663a_sends_each_level_once() -> None:
+    # A level goes out at once, as AP, which also turns the output on; the
+    # first AP is sent twice, the driver's workaround for it not taking.
     inst = FakeHPInst([])
     gen = make_hp8663a(inst)
     gen.set_power(-120.0)
-    assert inst.sent == []
-    gen.set_output(True)
     inst.sent.clear()
     gen.set_power(-119.4)
     assert inst.sent == ["AP-119.4DM\n"]
     gen.set_output(False)
-    gen.set_power(-110.0)
-    assert inst.sent == ["AP-119.4DM\n", "AO\n"]
+    gen.set_output(True)
+    assert inst.sent == ["AP-119.4DM\n", "AO\n", "AP-119.4DM\n"]
 
 
 def fm_args(**kwargs: object) -> argparse.Namespace:
