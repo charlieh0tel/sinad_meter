@@ -396,7 +396,7 @@ wheels = [
 [[package]]
 name = "ee-instruments"
 version = "0.1.0"
-source = { git = "https://github.com/charlieh0tel/ee-instruments?rev=d4b9b5ad53a940c183290e2a23498537c01539f0#d4b9b5ad53a940c183290e2a23498537c01539f0" }
+source = { git = "https://github.com/charlieh0tel/ee-instruments?rev=0e4d96fc920058d9979e7eafa19c4e8de35e879d#0e4d96fc920058d9979e7eafa19c4e8de35e879d" }
 dependencies = [
     { name = "agilent-82357" },
     { name = "numpy", version = "2.4.6", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.12'" },
@@ -1762,7 +1762,7 @@ dev = [
 
 [package.metadata]
 requires-dist = [
-    { name = "ee-instruments", git = "https://github.com/charlieh0tel/ee-instruments?rev=d4b9b5ad53a940c183290e2a23498537c01539f0" },
+    { name = "ee-instruments", git = "https://github.com/charlieh0tel/ee-instruments?rev=0e4d96fc920058d9979e7eafa19c4e8de35e879d" },
     { name = "matplotlib" },
     { name = "numpy" },
     { name = "pandas" },
