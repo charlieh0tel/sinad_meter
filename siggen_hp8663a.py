@@ -14,7 +14,6 @@ class HP8663A:
         self, resource_manager: pyvisa.ResourceManager, resource_name: str
     ) -> None:
         self.driver = hp_8662a.HP8663A(resource_manager, resource_name)
-        self.output_on = False
 
     def open(self) -> None:
         self.driver.open()
@@ -30,13 +29,9 @@ class HP8663A:
 
     def set_power(self, power_dBm: float) -> None:
         self.driver.set_power(power_dBm)
-        # The driver only sends the level when the output is turned on.
-        if self.output_on:
-            self.driver.set_output(True)
 
     def set_output(self, on: bool) -> None:
         self.driver.set_output(on)
-        self.output_on = on
 
 
 siggen.register(HP8663A)
