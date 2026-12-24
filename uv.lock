@@ -20,6 +20,19 @@ resolution-markers = [
 ]
 
 [[package]]
+name = "agilent-82357"
+version = "0.9.2"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "pyusb" },
+    { name = "pyvisa" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/4e/48/75b785d25ef46876b5a7a07c8cc7ede06c165e2beba512e6f41f661da74e/agilent_82357-0.9.2.tar.gz", hash = "sha256:726bd196645254b62ed22da29eb220a7f5e4510865323110a89b8e83819e6251", size = 61057, upload-time = "2026-12-12T18:56:20.333Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/d7/47/2590f458565f8090eb6e6ff71f050c2cf497e98f2dcfce87ab81d5e3c25f/agilent_82357-0.9.2-py3-none-any.whl", hash = "sha256:bda82e085df85e0c42d8154f1e0e087afc9e9b9a3a961d843d1178c17e5640b2", size = 64434, upload-time = "2026-12-12T18:56:19.168Z" },
+]
+
+[[package]]
 name = "ast-serialize"
 version = "0.13.1"
 source = { registry = "https://pypi.org/simple" }
@@ -383,10 +396,12 @@ wheels = [
 [[package]]
 name = "ee-instruments"
 version = "0.1.0"
-source = { git = "https://github.com/charlieh0tel/ee-instruments?rev=94f3d7ecb2abc3ae2bb317c9beec29a3287bfdd6#94f3d7ecb2abc3ae2bb317c9beec29a3287bfdd6" }
+source = { git = "https://github.com/charlieh0tel/ee-instruments?rev=d4b9b5ad53a940c183290e2a23498537c01539f0#d4b9b5ad53a940c183290e2a23498537c01539f0" }
 dependencies = [
+    { name = "agilent-82357" },
     { name = "numpy", version = "2.4.6", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.12'" },
     { name = "numpy", version = "2.5.4", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.12'" },
+    { name = "pyserial" },
     { name = "pyusb" },
     { name = "pyvisa" },
     { name = "pyvisa-py" },
@@ -1747,7 +1762,7 @@ dev = [
 
 [package.metadata]
 requires-dist = [
-    { name = "ee-instruments", git = "https://github.com/charlieh0tel/ee-instruments?rev=94f3d7ecb2abc3ae2bb317c9beec29a3287bfdd6" },
+    { name = "ee-instruments", git = "https://github.com/charlieh0tel/ee-instruments?rev=d4b9b5ad53a940c183290e2a23498537c01539f0" },
     { name = "matplotlib" },
     { name = "numpy" },
     { name = "pandas" },
