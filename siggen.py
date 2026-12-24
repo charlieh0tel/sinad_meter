@@ -206,9 +206,12 @@ def opened(siggen: SigGenT) -> Generator[SigGenT, None, None]:
     """
     Opens a signal generator for the duration of a with block.
 
-    The output is turned off on the way out, however we leave, so that
-    the generator is never left transmitting.  This is done here rather
-    than trusted to each generator's close().
+    The output is turned off on the way in, since opening changes nothing
+    on the instrument and an output left on would stay on at its old
+    level (the HP 8662A/8663A's cannot be read to tell).  It is turned off
+    again on the way out, however we leave, so that the generator is never
+    left transmitting.  Both are done here rather than trusted to each
+    generator's open() and close().
 
     Args:
         siggen: the signal generator
@@ -218,6 +221,7 @@ def opened(siggen: SigGenT) -> Generator[SigGenT, None, None]:
     """
     siggen.open()
     try:
+        siggen.set_output(False)
         yield siggen
     finally:
         try:

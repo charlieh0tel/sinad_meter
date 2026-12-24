@@ -53,10 +53,17 @@ def test_opened_turns_output_off_when_the_block_raises() -> None:
         raise ValueError
     assert gen.calls == [
         ("open",),
+        ("set_output", False),
         ("set_output", True),
         ("set_output", False),
         ("close",),
     ]
+
+
+def test_opened_turns_output_off_before_the_block() -> None:
+    gen = RecordingSigGen()
+    with siggen.opened(gen):
+        assert gen.calls == [("open",), ("set_output", False)]
 
 
 def test_opened_closes_even_if_turning_output_off_fails() -> None:
