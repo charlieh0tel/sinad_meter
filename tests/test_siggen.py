@@ -66,32 +66,6 @@ def test_opened_closes_even_if_turning_output_off_fails() -> None:
     assert gen.calls[-1] == ("close",)
 
 
-class FakeHPDriver:
-    def __init__(self) -> None:
-        self.sent_levels: list[float | None] = []
-        self.power_dBm: float | None = None
-
-    def set_power(self, power_dBm: float) -> None:
-        self.power_dBm = power_dBm
-
-    def set_output(self, on: bool) -> None:
-        if on:
-            self.sent_levels.append(self.power_dBm)
-
-
-def test_hp8663a_applies_power_while_output_is_on(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    gen = siggen_hp8663a.HP8663A(UNUSED_RESOURCE_MANAGER, "unused")
-    driver = FakeHPDriver()
-    monkeypatch.setattr(gen, "driver", driver)
-    gen.set_power(-120)
-    assert driver.sent_levels == []
-    gen.set_output(True)
-    gen.set_power(-110)
-    assert driver.sent_levels == [-120, -110]
-
-
 class FakeSCPI:
     """
     A SCPI instrument that takes every setting, except those it refuses.
@@ -322,6 +296,20 @@ def test_hp8663a_refuses_fm_it_rejected() -> None:
     inst = FakeHPInst([2, 2])
     with pytest.raises(ValueError, match="rejected"):
         make_hp8663a(inst).set_fm(1000.0, 30e3)
+
+
+def test_hp8663a_sends_each_level_once_while_on() -> None:
+    inst = FakeHPInst([])
+    gen = make_hp8663a(inst)
+    gen.set_power(-120.0)
+    assert inst.sent == []
+    gen.set_output(True)
+    inst.sent.clear()
+    gen.set_power(-119.4)
+    assert inst.sent == ["AP-119.4DM\n"]
+    gen.set_output(False)
+    gen.set_power(-110.0)
+    assert inst.sent == ["AP-119.4DM\n", "AO\n"]
 
 
 def fm_args(**kwargs: object) -> argparse.Namespace:
