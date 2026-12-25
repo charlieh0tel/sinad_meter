@@ -77,6 +77,13 @@ For acquisition the code supports:
 - bog-standard audio capture devices that PortAudio can talk to
 - Digilent devices supported by pydwf (but only AD3 is known to work)
 
+A PortAudio device is chosen with `-d`, by index or name; `--list-devices`
+lists them.  On a PipeWire desktop with no input (the sound card's profile
+Off, as when nothing is plugged into a jack), opening the ALSA `default` or
+`pipewire` device crashes PortAudio.  The device is tried first in a child
+process, so this stops with an error naming it rather than a segfault.
+Use the card's hardware device or `sysdefault`, which bypass PipeWire.
+
 
 ## Running
 
