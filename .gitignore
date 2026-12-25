@@ -2,3 +2,6 @@ __pycache__
 *~
 .venv
 README.md.bak
+
+# Large local files: builds, clones, dumps, logs.
+/work/
