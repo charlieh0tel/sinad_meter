@@ -3,6 +3,8 @@
 #
 
 import argparse
+import signal
+import subprocess
 import sys
 import threading
 from collections.abc import Sequence
@@ -33,6 +35,53 @@ def _int_or_str(text: str) -> int | str:
         return int(text)
     except ValueError:
         return text
+
+
+# Opening the ALSA "default" or "pipewire" device crashes PortAudio with
+# SIGSEGV inside InputStream() when PipeWire has no input, as when the
+# card's profile is Off.  Python cannot catch that, so the device is first
+# opened in a child process, where a crash can be seen and reported.
+_PROBE = """
+import ast, sys, sounddevice
+device = ast.literal_eval(sys.argv[2])
+sounddevice.InputStream(samplerate=float(sys.argv[1]), device=device).close()
+"""
+PROBE_TIMEOUT_S = 10.0
+
+
+def _check_device_opens(device: int | str, sample_frequency: float) -> None:
+    """
+    Raises RuntimeError if opening device crashes PortAudio.
+
+    Any other failure is left for the real open to report, and a probe
+    that cannot run is noted on stderr rather than taken as a pass.
+    """
+    try:
+        done = subprocess.run(
+            [sys.executable, "-c", _PROBE, repr(sample_frequency), repr(device)],
+            stdin=subprocess.DEVNULL,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            timeout=PROBE_TIMEOUT_S,
+            check=False,
+        )
+    except (OSError, subprocess.TimeoutExpired) as e:
+        print(
+            f"PortAudioSource: could not check that device {device!r} opens"
+            f" without crashing: {e}",
+            file=sys.stderr,
+        )
+        return
+    if done.returncode < 0:
+        try:
+            how = signal.Signals(-done.returncode).name
+        except ValueError:
+            how = f"signal {-done.returncode}"
+        raise RuntimeError(
+            f"opening audio device {device!r} crashed PortAudio ({how}).  The"
+            " ALSA 'default' and 'pipewire' devices do this when PipeWire has"
+            " no input; use a hardware or 'sysdefault' device instead"
+        )
 
 
 def _print_input_devices(file: TextIO) -> None:
@@ -108,6 +157,7 @@ class PortAudioSource(source.Source):
         self._available = 0
         self._overflowed = False
         try:
+            _check_device_opens(args.device, args.sample_frequency)
             # InputStream, not Stream: Stream is duplex and a scalar
             # device applies to both halves, so a capture-only device
             # fails to open.
@@ -120,8 +170,8 @@ class PortAudioSource(source.Source):
                 device=args.device,
                 callback=self._callback,
             )
-        except ValueError as e:
-            print(f"failed to open sound device: {e})", file=sys.stderr)
+        except (RuntimeError, ValueError) as e:
+            print(f"failed to open sound device: {e}", file=sys.stderr)
             print("try:", file=sys.stderr)
             _print_input_devices(sys.stderr)
             raise
