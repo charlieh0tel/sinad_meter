@@ -49,8 +49,8 @@ python_version = "3.11"
 files = [".", ".github"]
 # Same exclusion as ruff.toml: vendored/pysnr stays close to upstream.  It
 # is still followed for the types of what it exports, but its own errors
-# are not reported here.
-exclude = ["^vendored/"]
+# are not reported here.  work/ holds local clones and scratch, not ours.
+exclude = ["^vendored/", "^work/"]
 untyped_calls_exclude = ["vendored"]
 
 [[tool.mypy.overrides]]
