@@ -73,8 +73,7 @@ residual FM or SINAD is taken from it.
 | Deviation | SMB100A internal FM setting | +0.04 to +0.15%, once null-checked [ee] | External FM, until nulled separately |
 | Deviation sign | A known carrier step, and an asymmetric waveform (see Phase 1) | Exact | |
 | Carrier offset, steps | The SMB100A stepped +/-1 kHz on its own oscillator: the difference is exact to its ppm error times the step, about 1 mHz | Arithmetic, tuning readback and sign | Absolute offset |
-| Carrier offset | The TinyGTC, a counter disciplined by its own GPS, reading the SMB100A's REF OUT, its internal 10 MHz: the carrier is off by the same fraction | To its resolution over the gate; independent of the house standard | Assumes the SMB100A's synthesis is exact against its reference [check its frequency resolution] |
-| Reference | The TinyGTC's second input on the house 10 MHz | The house standard against a second GPS receiver | |
+| Carrier offset, absolute | Later (Phase 7): the TinyGTC, a counter on its own GPS, reading the SMB100A's internal 10 MHz | To its resolution over the gate | Until then, absolute offset is checked against one reference only, and labeled so |
 | Carrier offset | SSA | Size only | Its sign is unreliable and the driver does not print it [ee] |
 | SINAD, two tones | The ratio r, set digitally in one 33512B arb | Exact in r; 0.1 dB in SINAD only 16.4 dB or more above the measured floor | |
 | SINAD, two tones | Keithley 2015 on the audio | 0.02 dB on harmonics [ee]; specified 1.5 dB | Non-harmonic tones (18.93 for 20.04 at 1.5 kHz [ee]); PL on (31 to 71 dB on a clean tone [ee]); sees the audio only, not the modulator or the SDR |
@@ -181,19 +180,12 @@ Proposed, to be confirmed against the actual parts before cabling:
   covers the combined signal]).  The 2015's front input is banana
   jacks: use a BNC adapter, and keep the 2015 connected whenever
   external FM is nulled, since its loading is part of the drive.
-- The house 10 MHz goes to the B210's REF IN, and to the TinyGTC's
-  input B to check the house standard; the SMB100A's REF IN is left
-  empty, so it runs on its own oscillator.  Its REF OUT goes to the TinyGTC's
-  input A, so its internal oscillator is counted with no RF path added
-  [check that REF OUT follows the internal oscillator when the SMB100A
-  is on it, and both levels against the TinyGTC's inputs].  The TinyGTC
-  needs its GPS antenna.  Its phase and frequency measurement is
-  described at
-  https://www.tinydevices.org/wiki/pmwiki.php?n=TinyGTC.PhaseFreqMes;
-  ee-instruments drives it (`tiny_gtc`).  Measure the house
-  distribution's level into 50 ohm on a scope before connecting: the
-  B210's REF IN takes at most +15 dBm (3.6 Vpp).  Confirm the B210's lock by its
-  `ref_locked` sensor, not the setting.  The SSA's reference is not
+- The house 10 MHz goes to the B210's REF IN only.  The SMB100A's REF
+  IN and REF OUT are left empty, so it runs on its own oscillator.
+  Measure the house distribution's level into 50 ohm on a scope before
+  connecting: the B210's REF IN takes at most +15 dBm (3.6 Vpp).
+  Confirm the B210's lock by its `ref_locked` sensor, not the
+  setting.  The SSA's reference is not
   connected, so its frequency readings run free.
 - The B210's USB ground joins the bench's grounds: look for residual FM
   at 60 and 120 Hz.  A 300 Hz high-pass hides it in SINAD, but not in
@@ -246,8 +238,7 @@ numbers out of the repository.
    signal generator base class.  Move the pin past it once merged.
 4. Decide the SINAD audio band-pass (TODO.md): it blocks Phase 1 items
    4 and 6.
-5. Outputs on the house 10 MHz distribution: two are needed (the B210
-   and the TinyGTC).
+5. The house 10 MHz distribution's level, for the B210's REF IN.
 
 ## Phase 1: synthetic I/Q (in CI)
 
@@ -336,16 +327,15 @@ At 100, 146.52 and 927 MHz unless stated:
    null, then the asymmetric waveform of Phase 1 item 2 on the bench.
    The direction from a known carrier step: the SMB100A at +1 kHz reads
    +1 kHz.
-6. **Offset.**  Within 0.1 Hz of the TinyGTC's reading, as a single
-   reading, with whole periods of the tone or the Hann mean; the
-   SMB100A stepped +/-1 kHz reads +/-1 kHz within 0.1 Hz of its own
-   starting offset; and logged against the TinyGTC for several hours
-   to show drift is tracked.  The TinyGTC's input B shows the house standard's
-   own offset over the same hours, which bounds how well any of this
-   is known.  Both with and without modulation.
+6. **Offset.**  The SMB100A stepped +/-1 kHz reads +/-1 kHz within
+   0.1 Hz of its own starting offset, with whole periods of the tone or
+   the Hann mean.  Repeated readings agree within 0.1 Hz, with and
+   without modulation, and a log over several hours shows drift is
+   tracked.  The absolute offset is recorded but checked against the
+   house standard only, until Phase 7.
 7. **GPSDO.**  One session with the B210 rejumpered to its GPSDO: the
-   SMB100A's offset read through it against the TinyGTC's reading,
-   from a cold start until it settles, to show how soon the B210 can be trusted in the field
+   SMB100A's offset read through it, from a cold start until it
+   settles, against the same reading on the house 10 MHz just before, to show how soon the B210 can be trusted in the field
    without the portable 10 MHz.
 8. **Invariance.**  Channel filter full width 30 to 100 kHz; tuning
    offset from (width/2 + 20 kHz) to 200 kHz; two sample rates; level
@@ -417,6 +407,20 @@ with the time and, if known, the temperature; deviation, PL and SINAD
 as for radios.  The repeater's receiver could be driven by the
 SMB100A at the same time, to measure through the repeater; that is a
 later decision, since it involves its duplexer.
+
+## Phase 7: later cross-checks
+
+- **Absolute offset, by the TinyGTC**, a counter disciplined by its own
+  GPS, independent of the house standard: the SMB100A's REF OUT, its
+  internal 10 MHz, into input A; the carrier is off by the same
+  fraction, so this needs no RF path [check that REF OUT follows the
+  internal oscillator, the SMB100A's frequency resolution, and the
+  levels against the TinyGTC's inputs].  The SDR's reading agrees
+  within 0.1 Hz, singly and logged over hours.  Input B on the house
+  10 MHz would check the house standard against a second GPS receiver,
+  if wanted.  ee-instruments drives it (`tiny_gtc`); its phase and
+  frequency measurement is described at
+  https://www.tinydevices.org/wiki/pmwiki.php?n=TinyGTC.PhaseFreqMes.
 
 ## Records
 

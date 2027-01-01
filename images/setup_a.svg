@@ -56,7 +56,6 @@
   <text x="620" y="136" text-anchor="middle" class="sub">its own oscillator, always</text>
   <text x="478" y="116" class="port">MOD EXT</text>
   <text x="640" y="172" text-anchor="middle" class="port">RF OUT</text>
-  <text x="762" y="104" text-anchor="end" class="port">REF OUT</text>
 
   <!-- audio: 33512B to tee to MOD EXT and 2015 -->
   <path d="M210,112 H470" class="audio" marker-end="url(#a-audio)"/>
@@ -130,17 +129,10 @@
   <text x="772" y="630" class="lvl">-39.5</text>
 
   <!-- 10 MHz reference -->
-  <rect x="800" y="180" width="180" height="60" rx="6" class="box"/>
-  <text x="890" y="206" text-anchor="middle" class="title">TinyGTC</text>
-  <text x="890" y="226" text-anchor="middle" class="sub">counter, its own GPS</text>
-  <text x="856" y="256" class="port">B</text>
-  <text x="897" y="175" class="port">A</text>
   <rect x="800" y="290" width="180" height="60" rx="6" class="box"/>
   <text x="890" y="316" text-anchor="middle" class="title">House 10 MHz</text>
   <text x="890" y="336" text-anchor="middle" class="sub">GPS disciplined</text>
-  <path d="M770,100 H890 V180" class="count" marker-end="url(#a-ref)"/>
-  <text x="800" y="92" class="sub" fill="#059669">its own 10 MHz</text>
-  <path d="M850,290 V240" class="ref" marker-end="url(#a-ref)"/>
+  
   <path d="M930,350 V685 H880" class="ref" marker-end="url(#a-ref)"/>
 
   <!-- host -->
@@ -156,7 +148,7 @@
     <path d="M14,48 H54" class="audio"/><text x="64" y="52" class="note">audio (modulation)</text>
     <path d="M14,74 H54" class="rf"/><text x="64" y="78" class="note">RF, SMB100A at -10 dBm is the source</text>
     <path d="M14,100 H54" class="tx"/><text x="64" y="104" class="note">RF, B210 transmitting at +10 dBm</text>
-    <path d="M14,126 H54" class="ref"/><text x="64" y="130" class="note">house 10 MHz: the SDR only, and a check</text>
+    <path d="M14,126 H54" class="ref"/><text x="64" y="130" class="note">house 10 MHz, to the SDR only</text>
     <text x="14" y="158" class="note"><tspan class="lvl">red</tspan> and <tspan class="lvltx">purple</tspan> numbers: dBm at that point,</text>
     <text x="14" y="176" class="note">for each source.  S1 is resistive (6 dB port to</text>
     <text x="14" y="194" class="note">port), S2 a tee (3.5 dB): every port reaches all.</text>
