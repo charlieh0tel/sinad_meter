@@ -1,0 +1,163 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="860" viewBox="0 0 1000 860" font-family="Helvetica, Arial, sans-serif" font-size="14">
+  <defs>
+    <marker id="a-audio" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#2563eb"/>
+    </marker>
+    <marker id="a-rf" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#dc2626"/>
+    </marker>
+    <marker id="a-tx" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#7c3aed"/>
+    </marker>
+    <marker id="a-ref" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#059669"/>
+    </marker>
+    <marker id="a-usb" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#64748b"/>
+    </marker>
+    <style>
+      .box { fill: #f8fafc; stroke: #334155; stroke-width: 1.5; }
+      .part { fill: #fff7ed; stroke: #9a3412; stroke-width: 1.5; }
+      .pad { fill: #fef2f2; stroke: #b91c1c; stroke-width: 1.5; }
+      .title { font-size: 16px; font-weight: bold; fill: #0f172a; }
+      .sub { font-size: 12px; fill: #475569; }
+      .port { font-size: 11px; fill: #334155; font-family: Menlo, Consolas, monospace; }
+      .audio { stroke: #2563eb; stroke-width: 2.5; fill: none; }
+      .rf { stroke: #dc2626; stroke-width: 2.5; fill: none; }
+      .tx { stroke: #7c3aed; stroke-width: 2.5; fill: none; }
+      .ref { stroke: #059669; stroke-width: 2.5; fill: none; stroke-dasharray: 8 5; }
+      .usb { stroke: #64748b; stroke-width: 2.5; fill: none; }
+      .lvl { font-size: 13px; font-weight: bold; fill: #dc2626; }
+      .lvltx { font-size: 13px; font-weight: bold; fill: #7c3aed; }
+      .note { font-size: 12.5px; fill: #0f172a; }
+      .h { font-size: 20px; font-weight: bold; fill: #0f172a; }
+    </style>
+  </defs>
+
+  <rect x="0" y="0" width="1000" height="860" fill="#ffffff"/>
+  <text x="30" y="36" class="h">Setup A: the standing cabling, one source at a time</text>
+
+  <!-- 33512B -->
+  <rect x="30" y="70" width="180" height="84" rx="6" class="box"/>
+  <text x="120" y="102" text-anchor="middle" class="title">33512B</text>
+  <text x="120" y="122" text-anchor="middle" class="sub">function generator</text>
+  <text x="204" y="144" text-anchor="end" class="port">CH 1 (+CH 2)</text>
+
+  <!-- Keithley 2015 -->
+  <rect x="150" y="190" width="200" height="64" rx="6" class="box"/>
+  <text x="250" y="218" text-anchor="middle" class="title">Keithley 2015</text>
+  <text x="250" y="238" text-anchor="middle" class="sub">audio SINAD, over GPIB</text>
+
+  <!-- SMB100A -->
+  <rect x="470" y="60" width="300" height="120" rx="6" class="box"/>
+  <text x="620" y="98" text-anchor="middle" class="title">R&amp;S SMB100A</text>
+  <text x="620" y="118" text-anchor="middle" class="sub">level limit -5 dBm</text>
+  <text x="478" y="116" class="port">MOD EXT</text>
+  <text x="640" y="172" text-anchor="middle" class="port">RF OUT</text>
+  <text x="762" y="116" text-anchor="end" class="port">REF OUT</text>
+
+  <!-- audio: 33512B to tee to MOD EXT and 2015 -->
+  <path d="M210,112 H470" class="audio" marker-end="url(#a-audio)"/>
+  <circle cx="250" cy="112" r="5" fill="#2563eb"/>
+  <text x="258" y="102" class="sub">BNC tee</text>
+  <path d="M250,112 V190" class="audio" marker-end="url(#a-audio)"/>
+  <text x="300" y="138" class="sub" fill="#2563eb">high-Z loads;</text>
+  <text x="300" y="154" class="sub" fill="#2563eb">sum at most 1 V peak</text>
+
+  <!-- S1 -->
+  <rect x="590" y="270" width="100" height="60" rx="4" class="part"/>
+  <text x="640" y="296" text-anchor="middle" class="title">S1</text>
+  <text x="640" y="316" text-anchor="middle" class="sub">ZFRSC-42</text>
+
+  <!-- RF OUT to S1 -->
+  <path d="M640,180 V270" class="rf" marker-end="url(#a-rf)"/>
+  <text x="650" y="230" class="lvl">-10 dBm</text>
+
+  <!-- SSA -->
+  <rect x="340" y="265" width="190" height="70" rx="6" class="box"/>
+  <text x="435" y="295" text-anchor="middle" class="title">SSA3021X Plus</text>
+  <text x="435" y="315" text-anchor="middle" class="sub">spectrum / modulation</text>
+  <text x="524" y="328" text-anchor="end" class="port">RF IN</text>
+
+  <!-- S1 to SSA -->
+  <path d="M590,300 H530" class="rf" marker-end="url(#a-rf)"/>
+  <text x="535" y="290" class="lvl">-16</text>
+  <text x="535" y="322" class="lvltx">-19.5</text>
+
+  <!-- S2 -->
+  <rect x="590" y="400" width="100" height="60" rx="4" class="part"/>
+  <text x="640" y="426" text-anchor="middle" class="title">S2</text>
+  <text x="640" y="446" text-anchor="middle" class="sub">coax tee</text>
+
+  <!-- S1 to S2 -->
+  <path d="M640,330 V400" class="rf" marker-end="url(#a-rf)"/>
+  <text x="650" y="370" class="lvl">-16</text>
+  <text x="690" y="370" class="lvltx">-13.5</text>
+
+  <!-- pads -->
+  <rect x="500" y="520" width="120" height="48" rx="4" class="pad"/>
+  <text x="560" y="542" text-anchor="middle" class="title">30 dB</text>
+  <text x="560" y="560" text-anchor="middle" class="sub">3 x 10 dB</text>
+  <rect x="700" y="520" width="120" height="48" rx="4" class="pad"/>
+  <text x="760" y="542" text-anchor="middle" class="title">20 dB</text>
+  <text x="760" y="560" text-anchor="middle" class="sub">2 x 10 dB</text>
+
+  <!-- S2 to 30 dB pad -->
+  <path d="M615,460 V490 H560 V520" class="rf" marker-end="url(#a-rf)"/>
+  <text x="440" y="500" class="lvl">-19.5</text>
+  <text x="488" y="500" class="lvltx">-13.5</text>
+  <!-- 20 dB pad to S2 (TX path, upward) -->
+  <path d="M760,520 V490 H665 V460" class="tx" marker-end="url(#a-tx)"/>
+  <text x="772" y="500" class="lvltx">-10 dBm</text>
+
+  <!-- B210 -->
+  <rect x="440" y="640" width="440" height="90" rx="6" class="box"/>
+  <text x="660" y="700" text-anchor="middle" class="title">Ettus USRP B210</text>
+  <text x="660" y="720" text-anchor="middle" class="sub">never more than -15 dBm into RX2 or TX/RX; levels nominal</text>
+  <text x="560" y="658" text-anchor="middle" class="port">A: RX2</text>
+  <text x="760" y="658" text-anchor="middle" class="port">B: TX/RX</text>
+  <text x="872" y="690" text-anchor="end" class="port">REF IN</text>
+
+  <!-- 30 dB pad to RX2 -->
+  <path d="M560,568 V640" class="rf" marker-end="url(#a-rf)"/>
+  <text x="440" y="610" class="lvl">-49.5</text>
+  <text x="488" y="610" class="lvltx">-43.5</text>
+  <!-- TX/RX to 20 dB pad -->
+  <path d="M760,640 V568" class="tx" marker-end="url(#a-tx)"/>
+  <text x="772" y="610" class="lvltx">+10 dBm</text>
+  <text x="772" y="630" class="lvl">-39.5</text>
+
+  <!-- 10 MHz reference -->
+  <path d="M770,112 H930 V685 H880" class="ref" marker-end="url(#a-ref)"/>
+  <text x="940" y="400" class="sub" fill="#059669" transform="rotate(90 940 400)">10 MHz</text>
+
+  <!-- host -->
+  <rect x="560" y="780" width="200" height="50" rx="6" class="box"/>
+  <text x="660" y="810" text-anchor="middle" class="title">host: SoapySDR</text>
+  <path d="M660,730 V780" class="usb" marker-end="url(#a-usb)"/>
+  <text x="670" y="760" class="sub">USB 3</text>
+
+  <!-- legend -->
+  <g transform="translate(30,380)">
+    <rect x="0" y="0" width="390" height="200" rx="6" fill="#ffffff" stroke="#cbd5e1"/>
+    <text x="14" y="24" class="title">Key</text>
+    <path d="M14,48 H54" class="audio"/><text x="64" y="52" class="note">audio (modulation)</text>
+    <path d="M14,74 H54" class="rf"/><text x="64" y="78" class="note">RF, SMB100A at -10 dBm is the source</text>
+    <path d="M14,100 H54" class="tx"/><text x="64" y="104" class="note">RF, B210 transmitting at +10 dBm</text>
+    <path d="M14,126 H54" class="ref"/><text x="64" y="130" class="note">10 MHz reference</text>
+    <text x="14" y="158" class="note"><tspan class="lvl">red</tspan> and <tspan class="lvltx">purple</tspan> numbers: dBm at that point,</text>
+    <text x="14" y="176" class="note">for each source.  S1 is resistive (6 dB port to</text>
+    <text x="14" y="194" class="note">port), S2 a tee (3.5 dB): every port reaches all.</text>
+  </g>
+
+  <!-- rules -->
+  <g transform="translate(30,610)">
+    <rect x="0" y="0" width="380" height="140" rx="6" fill="#fffbeb" stroke="#d97706"/>
+    <text x="14" y="24" class="title">Rules</text>
+    <text x="14" y="48" class="note">Only one source on; the other's RF off.</text>
+    <text x="14" y="68" class="note">B210 TX starts at minimum gain; read it on</text>
+    <text x="14" y="86" class="note">the SSA before going up.  Pads never removed.</text>
+    <text x="14" y="106" class="note">SMB100A level limit -5 dBm, read back; with</text>
+    <text x="14" y="126" class="note">none, its +14 dBm is -15.5 dBm at TX/RX.</text>
+  </g>
+</svg>

@@ -1,0 +1,380 @@
+# Test plan: FM transmitter measurements from I/Q
+
+This plan covers what sinad_meter will measure from an SDR's I/Q, how
+each result is checked, and what each check is compared against.
+Nothing past the synthetic tests of `fm.py` is built yet, so the
+targets are proposals to be confirmed or revised by the first runs.
+Figures marked [ee] were measured on this bench by the ee-instruments
+session; those marked [check] are from memory and need confirming.
+
+## What is measured
+
+For an amateur FM transmitter, wide (about 2 m, +/-5 kHz maximum
+deviation) or narrow (about 33 cm, +/-2.5 kHz):
+
+- carrier offset;
+- positive and negative peak deviation, CTCSS (PL) tone included, with
+  a stated audio bandwidth and detector (see "Peak deviation");
+- the PL tone's frequency and deviation;
+- SINAD, (S+N+D)/(N+D), of the test tone, PL removed, with 750 us
+  de-emphasis on or off, always reported.
+
+Measurements take complex samples and a sample rate and know nothing of
+the SDR.  Capture is through SoapySDR, so that no one SDR is assumed.
+The first is a USRP B210.
+
+## Principles
+
+- **Two references that do not share a failure**, or the result is
+  labeled as checked against one.  A generator's setting is not a
+  reference until the generator is checked.  The references table says
+  which check is good to which tolerance.
+- **Synthetic first.**  Every behavior gets a test on synthetic I/Q
+  with an exact answer before it is tried on hardware, and every
+  hardware finding that surprises us becomes a synthetic test.
+- **Show invariance, not just agreement.**  A clean signal's result
+  should not change with the channel filter's width, the tuning offset,
+  the sample rate, the input level (between the noise and clipping) or
+  the capture length.  Each is swept at least once.
+- **Recable as little as possible.**  One standing cabling (Setup A)
+  serves every test up to radios; everything else is switched in
+  software.  Within it, runs are grouped so that the SSA changes mode
+  once.
+- **Record everything that affects the answer** (see "Records").
+
+## References
+
+| Quantity | Reference | Good to | Not good for |
+| --- | --- | --- | --- |
+| Deviation, single tone | Carrier null seen by the SSA in spectrum mode (fully independent) | About 0.1%, fitted as below | |
+| Deviation, single tone | Bessel fit of line levels in an FFT of our I/Q | About 0.1% | Shares the SDR's filter, DC spike, image and clock; independent of the demodulator only |
+| Deviation, single tone | SSA modulation analyzer, 3 kHz low-pass | -0.1 to -0.3% [ee] | At a 10 kHz low-pass it reads +0.7 to +1.1%, and 1 to 3% low with PL [ee] |
+| Deviation | SMB100A internal FM setting | +0.04 to +0.15%, once null-checked [ee] | External FM, until nulled separately |
+| Deviation sign | A known carrier step, and an asymmetric waveform (see Phase 1) | Exact | |
+| Carrier offset | SMB100A frequency, SDR on its 10 MHz | Checks arithmetic, tuning readback and lock only | Accuracy: that is the reference's, 1 ppm being 927 Hz at 927 MHz |
+| Carrier offset | SSA | Size only | Its sign is unreliable and the driver does not print it [ee] |
+| SINAD, two tones | The ratio r, set digitally in one 33512B arb | Exact in r; 0.1 dB in SINAD only 16.4 dB or more above the measured floor | |
+| SINAD, two tones | Keithley 2015 on the audio | 0.02 dB on harmonics [ee]; specified 1.5 dB | Non-harmonic tones (18.93 for 20.04 at 1.5 kHz [ee]); PL on (31 to 71 dB on a clean tone [ee]); sees the audio only, not the modulator or the SDR |
+| SINAD | SSA `modulation-sinad` (ee-instruments after PR 564) | About 0.05 dB on two tones, with and without PL [ee] | Noise: up to 0.35 dB high [ee]; above about 35 dB (its floor with the SMB100A is 41) |
+| PL frequency | Set frequency (crystal derived) | Exact | The SSA: a 20 ms capture holds 1.3 periods of 67 Hz |
+| De-emphasis | 750 us response, computed | Exact | |
+
+### Finding a null
+
+Step the deviation through the zero (about +/-1% in 0.1% steps), read
+the carrier's level with an RBW well under the tone, and fit the
+carrier's amplitude, signed, as a straight line through zero (slope
+1.248 per unit of relative error).  Report the crossing and its
+uncertainty.  The null's depth alone is weak: 40 dB down places the
+deviation only to 0.8%.
+
+| Deviation | Tone (first zero, 2.4048) |
+| --- | --- |
+| 5 kHz | 2079.2 Hz |
+| 3 kHz | 1247.5 Hz |
+| 2.5 kHz | 1039.6 Hz |
+| 1.5 kHz | 623.8 Hz |
+
+For MOD EXT's response at PL frequencies, a 67.0 Hz tone nulls at
+369.8 Hz (5.5201 x 67) and 579.8 Hz (8.6537 x 67) of deviation.
+
+## Bench
+
+### Setup A: the standing cabling
+
+Serves Phases 2 and 3: the SMB100A or the B210's transmitter as the
+source, the SSA and the B210's receiver as the receivers.  S1 is the
+bench's one resistive splitter (ZFRSC-42, 6 dB between any two ports);
+S2 is a plain coax tee (3.5 dB per path into 50 ohm arms), kept close to
+S1 and the pads, which isolate it.  The pads are stacked 10 dB pads:
+three for 30 dB, two for 20 dB.
+
+![Setup A: the standing cabling](images/setup_a.svg)
+
+Red levels are with the SMB100A as the source at -10 dBm; purple ones
+with the B210 transmitting at +10 dBm on TX/RX.  Every port reaches
+every other: the B210 reaches the SSA and the SMB100A's output, and the
+SMB100A reaches the B210's TX/RX port as well as RX2.  The B210
+transmits on channel B's TX/RX and receives on channel A's RX2
+(proposed), so both work at once.
+
+Levels are through the network only, and nominal: pad tolerance and
+mismatch leave the absolute level at RX2 known to about 1 dB until each
+path is calibrated once, before cabling, and the calibration recorded.
+The SMB100A's output off changes its match, so small level shifts
+between runs are normal.  Nulls are ratios through a linear network, so
+they are unaffected.  Own receive also sees the B210's on-board leakage
+from TX to RX, which may be comparable to the cable path: check it once
+by lifting the cable.
+
+Control: each instrument as in the site's `instruments.toml`, the 2015
+on GPIB through the E5810A.
+
+| Path | Setting | Level |
+| --- | --- | --- |
+| SMB100A to SSA | -10 dBm | -16 dBm |
+| SMB100A to B210 RX2 | -10 dBm | -49.5 dBm |
+| SMB100A to B210 TX/RX | -10 dBm | -39.5 dBm |
+| B210 TX to SSA | +10 dBm | -19.5 dBm |
+| B210 TX to its own RX2 | +10 dBm | -43.5 dBm, network path only |
+| B210 TX to SMB100A RF OUT | +10 dBm | -19.5 dBm |
+| SMB100A at its level limit | -5 dBm | -44.5 dBm at RX2, -34.5 dBm at TX/RX |
+| B210 TX at maximum | +20 dBm | -33.5 dBm at RX2, -9.5 dBm at the SSA |
+| SMB100A with no limit | +14 dBm, its maximum [ee]: must never happen | -25.5 dBm at RX2, **-15.5 dBm at TX/RX** |
+
+Proposed, to be confirmed against the actual parts before cabling:
+
+- **Never more than -15 dBm into the SDR**, at RX2 or TX/RX, whether
+  or not the B210 is streaming: TX/RX can also be selected as a receive
+  input.  The pads are the protection at RX2; at TX/RX they leave only
+  0.5 dB, since the SMB100A's maximum, +14 dBm [ee], would put
+  -15.5 dBm there.  So the SMB100A's level limit
+  (`:SOUR:POW:LIM:AMPL`) is set at -5 dBm at the start of every
+  session, before its output is turned on, and read back with
+  `:SOUR:POW:LIM:AMPL?`.  A level above the limit queues -221, "Pep
+  value greater than defined limit", yet `:POW?` answers the level
+  asked for [ee], and that the output is really held at the limit is
+  not measured: treat that error as a stop.  The limit survives a
+  preset [ee], so at the end, after `OUTP OFF`, restore it to its
+  default, 14 dBm.
+- The TX pad stays at 20 dB, not 10: 10 dB would give the B210 a better
+  margin at the SSA (-9.5 dBm) but put the SMB100A's full output at
+  -5.5 dBm into TX/RX.  With 20 dB the SSA sees -19.5 dBm with the B210
+  at +10 dBm, 10.5 dB over the modulation analyzer's -30 dBm minimum; it
+  needs at least -0.5 dBm from the B210.
+- The B210's transmitter starts at minimum gain, and its output is
+  uncalibrated: read its level on the SSA **in spectrum mode**, before
+  the one change to modulation mode.  Phase 3 item 5 is gated on the
+  SSA reading at least -27 dBm from the B210 at the waveform's peak
+  scaling, 3 dB over the minimum.  It goes only into this network,
+  never an antenna.
+- Only one source at a time: the other is off, which for the SMB100A
+  is `OUTP OFF`, not a low level, and for the B210 its TX stream
+  stopped.
+- MOD EXT is AC coupled and high impedance; 1 V peak gives the set
+  deviation, for the sum of the 33512B's channels 1 and 2.  Both
+  channels are set for a high-impedance load (`OUTP:LOAD INF`) and
+  channel 1's voltage limit at +/-1 V (`SOUR1:VOLT:LIM` [check that it
+  covers the combined signal]).  The 2015's front input is banana
+  jacks: use a BNC adapter, and keep the 2015 connected whenever
+  external FM is nulled, since its loading is part of the drive.
+- Measure the SMB100A's REF OUT into 50 ohm on a scope before
+  connecting it: the B210's REF IN takes at most +15 dBm (3.6 Vpp).
+  Confirm lock by the B210's `ref_locked` sensor, not the setting.  If
+  the B210 has a GPSDO fitted, leave this cable off; the B210 has no
+  10 MHz output to give the SMB100A, so then offset is checked free
+  running, or both take a shared lab 10 MHz.  The SSA's reference is
+  not connected, so its frequency readings run free.
+- The B210's USB ground joins the bench's grounds: look for residual FM
+  at 60 and 120 Hz.  A 300 Hz high-pass hides it in SINAD, but not in
+  peak deviation.
+
+What still needs recabling: radios (Setup C), a second SDR (Setup B,
+one cable), and the reference cable if the B210 has a GPSDO.  An HP
+8662A or 8663A in place of the SMB100A would also change the audio
+side: their FM inputs are about 1000 and 600 ohm, so the 33512B's
+50 ohm output loses 5% and 8% of its voltage there.
+
+### Setup B: a second SDR
+
+Setup A with the second SDR on the 30 dB pad in place of the B210's
+receiver: one cable moved.
+
+### Setup C: radios
+
+Only after Phase 3 passes.  The radio's power, the power attenuator's
+rating and duty cycle, and the level at the SDR are written down, and
+the user says yes before anything is connected: 50 W is +47 dBm, and
+the first attenuator takes the full power, not a ZFRSC-42.  Audio in
+from the 33512B through an attenuator.
+
+### Bench rules (the user's)
+
+Ask before using any instrument, even to read; never scan the network;
+preset each instrument at the start and restore it at the end; leave
+the 53230A alone; change the SSA's mode only through the driver, which
+waits between changes (two changes without a pause crash it until its
+power is removed); no sudo without asking.  Keep addresses and serial
+numbers out of the repository.
+
+## Before any bench run
+
+1. Move the ee-instruments pin past PR 564 (the SSA's waveform readout
+   droop), as its own change.
+2. The venv is made from the system Python, pinned, so the system
+   SoapySDR bindings import.
+3. External FM: ee-instruments PR 565 adds `set_external_fm()` to the
+   signal generator base class.  Move the pin past it once merged.
+4. Decide the SINAD audio band-pass (TODO.md): it blocks Phase 1 items
+   4 and 6.
+5. Answer: GPSDO fitted, or the SMB100A's 10 MHz?  It decides offset in
+   Phase 2.
+
+## Phase 1: synthetic I/Q (in CI)
+
+Done (`fm.py`, `tests/test_fm.py`): offset and peak deviation from 1.5
+to 5 kHz, offsets, part periods, peaks between samples, a PL tone under
+a test tone, a tone outside the band.  Worst error 0.066%.
+
+To do, each with an exact answer:
+
+1. **Synthesis checked without our demodulator.**  FFT line levels of
+   the synthetic I/Q equal J_n(beta) within 0.01 dB.  The same test
+   runs on every waveform the B210 transmits.
+2. **Sign.**  1 kHz plus a phase-locked 2 kHz gives unequal, known
+   positive and negative peaks; each reads within 0.1% on its own
+   side.
+3. **Shift, channel filter and decimation.**  Tuned off by more than
+   half the channel filter's full width plus 20 kHz, results equal to
+   the untuned ones within 0.01%.  Unchanged within 0.05% as the full
+   width goes 30 to 100 kHz at 5 kHz deviation; at Carson's width the
+   error is shown to exceed 0.5%, so the test can see distortion.
+4. **PL removed.**  PL at 67.0, 100.0 and 250.3 Hz and 750 Hz deviation
+   under 1 kHz at 3 kHz: SINAD equal to PL off within 0.1 dB at 40 dB.
+   That needs 44 dB of rejection at 250.3 Hz with de-emphasis off and
+   54 dB with it on (57 dB at 67 Hz), while passing 300 Hz: about 2400
+   taps at 48 kHz, so decimate the audio first, or fit the PL tone and
+   subtract it.
+5. **PL measured.**  With 2 s or more of capture: frequency within
+   0.1 Hz, deviation within 1%.  67.0 and 69.3 Hz, and 250.3 and
+   254.1 Hz, each identified correctly, with the other one absent.
+6. **SINAD from I/Q.**  A second tone at ratio r reads
+   10 log10((1 + r^2) / r^2) within 0.05 dB from 6 to 40 dB, de-emphasis
+   off, reusing `sinad.measure()`; with a floor of known power n, it
+   reads (1 + r^2 + n) / (r^2 + n).
+7. **De-emphasis.**  750 us: 2 kHz reads 5.88 dB under 1 kHz, 3 kHz
+   9.37 dB; the SINAD with a harmonic matches the computed weighting.
+8. **Noise of known power.**  White noise at a stated C/N above
+   threshold: SINAD within 0.2 dB of the value computed from the real
+   filters, the integral of |H(f)|^2 f^2 including the discriminator's
+   response.  The bias noise puts on the peak is measured and stated.
+9. **Faults.**  A gap of dropped samples, a clipped ADC and a key-up
+   transient are each discarded with a message on stderr, or reported,
+   never returned as a plausible number.
+
+### Peak deviation
+
+To be decided before Phase 2 item 5: the audio bandwidth for peaks
+(proposed 15 kHz wide, 7.5 kHz narrow), and the detector (proposed:
+the peak of each 100 ms block, reporting the largest and the median
+block).  A raw peak under noise grows with the record's length, so
+length invariance is claimed for clean signals only.
+
+## Phase 2: Setup A, SSA in spectrum mode
+
+Every run that needs the SSA's spectrum, in one block.  The B210
+receives throughout, and its captures (a few seconds each) are kept:
+small ones, scrubbed, as regression fixtures; large ones in `work/`.
+Each capture records the sample rate, center frequency, gain and
+driver, as read back, and the source's settings.
+
+At 100, 146.52 and 927 MHz unless stated:
+
+1. **SDR operating point.**  AGC off, gain fixed and stated; the
+   actual sample rate and the actual RF and DSP tuning read back and
+   used; DC offset and I/Q balance tracking recorded on or off; REF
+   locked.  Level swept from -80 dBm to -44.5 dBm (the most the level
+   limit allows at RX2), then the gain raised until the ADC clips,
+   which shows the clip detector works and gives the window between
+   noise and clipping that later runs stay in.
+2. **Residual FM.**  Unmodulated carrier: the residual in each audio
+   band, and the best SINAD it allows at 1.5, 2.5, 3 and 5 kHz.  This
+   floor belongs to the SMB100A and the SDR together.  Look for lines
+   at 60 and 120 Hz from the USB ground.  Later SINAD
+   targets hold only 16.4 dB or more above it.  Fix the SMB100A's FM
+   mode (normal or low noise [check]) now and record it.
+3. **SMB100A internal FM, nulled.**  First, with the SMB100A's RF off
+   and the B210 open as it will run, its TX stream stopped, read the
+   SSA at the carrier: the B210's TX LO leakage must be at least 20 dB
+   under the smallest fitted point (about -74 dBm for a 0.1% step at
+   -16 dBm), or the TX LO is tuned well away.  Then each deviation in the table, by
+   the SSA and by the Bessel fit of the I/Q.  This gives the
+   generator's actual deviation for the rest of the plan.
+4. **SMB100A external FM, nulled.**  The same with a 33512B sine into
+   MOD EXT, at each deviation setting used in Phase 3, and the higher
+   zeros with 67.0 Hz for MOD EXT's low-frequency response.
+5. **Deviation and sign from I/Q.**  Each deviation within 0.5% of the
+   null, then the asymmetric waveform of Phase 1 item 2 on the bench.
+   The direction from a known carrier step: the SMB100A at +1 kHz reads
+   +1 kHz.
+6. **Offset.**  On the shared reference: within 1 Hz of zero, and the
+   SMB100A stepped +/-1 kHz read within 1 Hz, with whole periods of
+   the tone or the Hann mean.  Free running: recorded over an hour, to
+   characterize the SDR's oscillator.
+7. **Invariance.**  Channel filter full width 30 to 100 kHz; tuning
+   offset from (width/2 + 20 kHz) to 200 kHz; two sample rates; level
+   across the window from item 1; capture length.
+8. **Overruns.**  Induce one by loading the host: the block is dropped
+   and reported.
+9. **B210 transmit, checked.**  Synthesized waveforms (whole periods of
+   every tone, peak about 0.7 of full scale, TX LO offset): the SSA's
+   spectrum matches J_n(beta) and nulls where predicted; own receive
+   reads them.  Own receive shares a clock, so it checks deviation and
+   SINAD, not offset.
+
+## Phase 3: Setup A, SSA in modulation mode
+
+One mode change, then every run that needs the modulation analyzer.
+The SMB100A on external FM.  The 33512B: 1 kHz and the distortion tone
+in one arb on channel 1 (phase locked, exact ratio, amplitude corrected
+for the arb's peak scaling), PL or noise on channel 2, summed by
+`SOUR1:COMB:FEED CH2`.  The second tone is a harmonic, 2 or 3 kHz, so
+the 2015 applies.
+
+1. **SINAD at 100 MHz.**  Two tones from 6.99 to 30.46 dB, and noise to
+   1.5 and 3 kHz, with the audio bands matched across instruments first.
+   Against the set ratio, corrected for the floor: 0.1 dB.  Against the
+   2015 and the SSA: as the references table allows.
+2. **At 146.52 MHz** (3 and 5 kHz deviation) and **927 MHz** (1.5 and
+   2.5 kHz).  Compare with the ee-instruments figures, set 20.04 dB:
+   146.52 MHz with PL 100.0 Hz, 2015 20.01, SSA 20.03; 927 MHz with PL
+   250.3 Hz, SSA 20.04.
+3. **PL** on channel 2 at 67.0, 100.0 and 250.3 Hz: SINAD the same on
+   and off within 0.1 dB, against the set ratio and the SSA (the 2015
+   is not a reference with PL on).  PL frequency and deviation
+   reported; deviation within 1% only once item 4 of Phase 2 has shown
+   MOD EXT flat there.
+4. **De-emphasis on**: tone sweep 300 Hz to 3 kHz against the computed
+   response, within 0.2 dB.  This checks the generator's flatness as
+   much as our filter, so it is compared with the same sweep
+   de-emphasis off.
+5. **B210 transmit into the SSA's modulation analyzer** and
+   `modulation-sinad`: the same synthesized waveforms as Phase 2 item 9.
+   Files hold whole cycles of every tone: 250.3 Hz with 1 kHz needs
+   10 s.
+
+## Phase 4: Setup B, a second SDR
+
+Through SoapySDR, only the device string changes.  Repeat Phase 2 items
+1, 2, 5 and 7 and Phase 3 item 1.  Results agree with the B210's within
+the larger of the two SDRs' Phase 2 item 2 floors.  An RTL dongle's
+clock (up to about 50 ppm, 7 kHz at 146 MHz) makes offset meaningless
+unless corrected; deviation scales with its sample-rate error, which is
+measured from a known tone.
+
+## Phase 5: Setup C, radios
+
+Wide and narrow; PL on and off; de-emphasis on and off; the power
+attenuator's time limit observed.
+
+## Records
+
+Each run writes one JSON file: the time; sinad_meter's and
+ee-instruments' revisions; the setup and cabling as stated by the user,
+with each pad's value and rating; each instrument's identity, firmware
+and settings as read back, the SMB100A's FM mode and level limit
+included; the SDR's driver, gain, actual sample rate and tuning,
+reference and lock, tracking loops; every result with its bandwidth,
+detector and de-emphasis; every message from stderr.  Serial numbers
+and addresses stay in `work/`, not in the repository.
+
+## Open questions
+
+1. GPSDO fitted to the B210, or the SMB100A's 10 MHz?
+2. Which machine the SDR is on.
+3. The SINAD audio band-pass (TODO.md).
+4. Peak deviation's bandwidth and detector (proposed above).
+5. Which pads are on hand: Setup A needs five 10 dB pads (or a 30 dB
+   and a 20 dB), plus a BNC tee for S2 and a banana-to-BNC adapter for
+   the 2015.
+6. DCS as well as CTCSS: later.
