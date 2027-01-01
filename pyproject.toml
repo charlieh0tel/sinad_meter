@@ -22,7 +22,7 @@ dependencies = [
 package = false
 
 [tool.uv.sources]
-ee-instruments = { git = "https://github.com/charlieh0tel/ee-instruments", rev = "0e4d96fc920058d9979e7eafa19c4e8de35e879d" }
+ee-instruments = { git = "https://github.com/charlieh0tel/ee-instruments", rev = "f5df829762b710927a5bb471d106727735d889f9" }
 
 [dependency-groups]
 dev = [
