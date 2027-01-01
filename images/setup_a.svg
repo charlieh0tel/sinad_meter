@@ -53,11 +53,10 @@
   <rect x="470" y="60" width="300" height="120" rx="6" class="box"/>
   <text x="620" y="98" text-anchor="middle" class="title">R&amp;S SMB100A</text>
   <text x="620" y="118" text-anchor="middle" class="sub">level limit -5 dBm</text>
-  <text x="620" y="136" text-anchor="middle" class="sub">reference: internal, or house</text>
+  <text x="620" y="136" text-anchor="middle" class="sub">its own oscillator, always</text>
   <text x="478" y="116" class="port">MOD EXT</text>
   <text x="640" y="172" text-anchor="middle" class="port">RF OUT</text>
   <text x="762" y="104" text-anchor="end" class="port">REF OUT</text>
-  <text x="762" y="156" text-anchor="end" class="port">REF IN</text>
 
   <!-- audio: 33512B to tee to MOD EXT and 2015 -->
   <path d="M210,112 H470" class="audio" marker-end="url(#a-audio)"/>
@@ -142,7 +141,6 @@
   <path d="M770,100 H890 V180" class="count" marker-end="url(#a-ref)"/>
   <text x="800" y="92" class="sub" fill="#059669">its own 10 MHz</text>
   <path d="M850,290 V240" class="ref" marker-end="url(#a-ref)"/>
-  <path d="M800,320 H785 V152 H770" class="ref" marker-end="url(#a-ref)"/>
   <path d="M930,350 V685 H880" class="ref" marker-end="url(#a-ref)"/>
 
   <!-- host -->
@@ -158,7 +156,7 @@
     <path d="M14,48 H54" class="audio"/><text x="64" y="52" class="note">audio (modulation)</text>
     <path d="M14,74 H54" class="rf"/><text x="64" y="78" class="note">RF, SMB100A at -10 dBm is the source</text>
     <path d="M14,100 H54" class="tx"/><text x="64" y="104" class="note">RF, B210 transmitting at +10 dBm</text>
-    <path d="M14,126 H54" class="ref"/><text x="64" y="130" class="note">house 10 MHz (SMB100A uses it by choice)</text>
+    <path d="M14,126 H54" class="ref"/><text x="64" y="130" class="note">house 10 MHz: the SDR only, and a check</text>
     <text x="14" y="158" class="note"><tspan class="lvl">red</tspan> and <tspan class="lvltx">purple</tspan> numbers: dBm at that point,</text>
     <text x="14" y="176" class="note">for each source.  S1 is resistive (6 dB port to</text>
     <text x="14" y="194" class="note">port), S2 a tee (3.5 dB): every port reaches all.</text>
