@@ -12,7 +12,9 @@ session; those marked [check] are from memory and need confirming.
 For an amateur FM transmitter, wide (about 2 m, +/-5 kHz maximum
 deviation) or narrow (about 33 cm, +/-2.5 kHz):
 
-- carrier offset;
+- carrier offset, and how it drifts: over hours for a repeater's
+  free-running oscillator, and from key-up for a mobile's or a
+  handheld's crystal as it warms;
 - positive and negative peak deviation, CTCSS (PL) tone included, with
   a stated audio bandwidth and detector (see "Peak deviation");
 - the PL tone's frequency and deviation;
@@ -22,6 +24,23 @@ deviation) or narrow (about 33 cm, +/-2.5 kHz):
 Measurements take complex samples and a sample rate and know nothing of
 the SDR.  Capture is through SoapySDR, so that no one SDR is assumed.
 The first is a USRP B210.
+
+## Frequency reference
+
+The SDR is always on a GPS-disciplined 10 MHz: the house standard on
+the bench, a portable one in the field, or the B210's own GPSDO
+(fitted, but it needs rejumpering).  A transmitter under test never
+shares that reference: a repeater's oscillator is free running, and a
+mobile or handheld has whatever crystal it was built with.  So the
+offset reported is the transmitter's own, against GPS, and no better
+than the SDR's reference [check the house standard's stability].
+
+On the bench the SMB100A stands in for a transmitter, so it runs on
+its internal reference too, except for one diagnostic: on the house
+10 MHz, its offset is known to be zero.  Both are cabled to the house
+standard, and `:ROSC:SOUR` switches the SMB100A between them, so this
+needs no recabling.  Tests that depend on the choice are run both ways
+and say which.
 
 ## Principles
 
@@ -51,7 +70,9 @@ The first is a USRP B210.
 | Deviation, single tone | SSA modulation analyzer, 3 kHz low-pass | -0.1 to -0.3% [ee] | At a 10 kHz low-pass it reads +0.7 to +1.1%, and 1 to 3% low with PL [ee] |
 | Deviation | SMB100A internal FM setting | +0.04 to +0.15%, once null-checked [ee] | External FM, until nulled separately |
 | Deviation sign | A known carrier step, and an asymmetric waveform (see Phase 1) | Exact | |
-| Carrier offset | SMB100A frequency, SDR on its 10 MHz | Checks arithmetic, tuning readback and lock only | Accuracy: that is the reference's, 1 ppm being 927 Hz at 927 MHz |
+| Carrier offset | SMB100A on the house 10 MHz: zero, then known steps | Arithmetic, tuning readback and lock | Accuracy: a shared reference makes it zero by construction |
+| Carrier offset | The TinyGTC, a counter disciplined by its own GPS, reading the SMB100A's REF OUT, its internal 10 MHz: the carrier is off by the same fraction | To its resolution over the gate; independent of the house standard | Assumes the SMB100A's synthesis is exact against its reference [check its frequency resolution] |
+| Reference | The TinyGTC's second input on the house 10 MHz | The house standard against a second GPS receiver | |
 | Carrier offset | SSA | Size only | Its sign is unreliable and the driver does not print it [ee] |
 | SINAD, two tones | The ratio r, set digitally in one 33512B arb | Exact in r; 0.1 dB in SINAD only 16.4 dB or more above the measured floor | |
 | SINAD, two tones | Keithley 2015 on the audio | 0.02 dB on harmonics [ee]; specified 1.5 dB | Non-harmonic tones (18.93 for 20.04 at 1.5 kHz [ee]); PL on (31 to 71 dB on a clean tone [ee]); sees the audio only, not the modulator or the SDR |
@@ -158,19 +179,27 @@ Proposed, to be confirmed against the actual parts before cabling:
   covers the combined signal]).  The 2015's front input is banana
   jacks: use a BNC adapter, and keep the 2015 connected whenever
   external FM is nulled, since its loading is part of the drive.
-- Measure the SMB100A's REF OUT into 50 ohm on a scope before
-  connecting it: the B210's REF IN takes at most +15 dBm (3.6 Vpp).
-  Confirm lock by the B210's `ref_locked` sensor, not the setting.  If
-  the B210 has a GPSDO fitted, leave this cable off; the B210 has no
-  10 MHz output to give the SMB100A, so then offset is checked free
-  running, or both take a shared lab 10 MHz.  The SSA's reference is
-  not connected, so its frequency readings run free.
+- The house 10 MHz goes to the B210's REF IN, the SMB100A's REF IN and
+  the TinyGTC's input B.  The SMB100A's REF OUT goes to the TinyGTC's
+  input A, so its internal oscillator is counted with no RF path added
+  [check that REF OUT follows the internal oscillator when the SMB100A
+  is on it, and both levels against the TinyGTC's inputs].  The TinyGTC
+  needs its GPS antenna.  Its phase and frequency measurement is
+  described at
+  https://www.tinydevices.org/wiki/pmwiki.php?n=TinyGTC.PhaseFreqMes;
+  ee-instruments drives it (`tiny_gtc`).  Measure the house
+  distribution's level into 50 ohm on a scope before connecting: the
+  B210's REF IN takes at most +15 dBm (3.6 Vpp) [check the SMB100A's
+  external reference input range too].  Confirm the B210's lock by its
+  `ref_locked` sensor, not the setting.  The SSA's reference is not
+  connected, so its frequency readings run free.
 - The B210's USB ground joins the bench's grounds: look for residual FM
   at 60 and 120 Hz.  A 300 Hz high-pass hides it in SINAD, but not in
   peak deviation.
 
-What still needs recabling: radios (Setup C), a second SDR (Setup B,
-one cable), and the reference cable if the B210 has a GPSDO.  An HP
+What still needs recabling: radios (Setup C), a repeater (Setup D), a
+second SDR (Setup B, one cable), and the B210's GPSDO (a jumper, for
+one comparison).  An HP
 8662A or 8663A in place of the SMB100A would also change the audio
 side: their FM inputs are about 1000 and 600 ohm, so the 33512B's
 50 ohm output loses 5% and 8% of its voltage there.
@@ -187,6 +216,14 @@ rating and duty cycle, and the level at the SDR are written down, and
 the user says yes before anything is connected: 50 W is +47 dBm, and
 the first attenuator takes the full power, not a ZFRSC-42.  Audio in
 from the 33512B through an attenuator.
+
+### Setup D: a repeater
+
+In the field, at the repeater: the portable GPS-disciplined 10 MHz to
+the B210's REF IN, and the repeater's transmitter through a sampling
+port or a directional coupler, then attenuators rated for continuous
+full power, to about -50 dBm at RX2.  The levels are written down and
+the user says yes before anything is connected.
 
 ### Bench rules (the user's)
 
@@ -207,8 +244,8 @@ numbers out of the repository.
    signal generator base class.  Move the pin past it once merged.
 4. Decide the SINAD audio band-pass (TODO.md): it blocks Phase 1 items
    4 and 6.
-5. Answer: GPSDO fitted, or the SMB100A's 10 MHz?  It decides offset in
-   Phase 2.
+5. Outputs on the house 10 MHz distribution: three are needed (the
+   B210, the SMB100A and the TinyGTC).
 
 ## Phase 1: synthetic I/Q (in CI)
 
@@ -279,8 +316,12 @@ At 100, 146.52 and 927 MHz unless stated:
    noise and clipping that later runs stay in.
 2. **Residual FM.**  Unmodulated carrier: the residual in each audio
    band, and the best SINAD it allows at 1.5, 2.5, 3 and 5 kHz.  This
-   floor belongs to the SMB100A and the SDR together.  Look for lines
-   at 60 and 120 Hz from the USB ground.  Later SINAD
+   floor belongs to the SMB100A and the SDR together.  Measure it with
+   the SMB100A on its internal reference, as a transmitter would be,
+   and again on the house 10 MHz: sharing the reference cancels part of
+   the close-in noise, so that floor is flattering and is reported only
+   for comparison.  Look for lines at 60 and 120 Hz from the USB
+   ground.  Later SINAD
    targets hold only 16.4 dB or more above it.  Fix the SMB100A's FM
    mode (normal or low noise [check]) now and record it.
 3. **SMB100A internal FM, nulled.**  First, with the SMB100A's RF off
@@ -297,16 +338,24 @@ At 100, 146.52 and 927 MHz unless stated:
    null, then the asymmetric waveform of Phase 1 item 2 on the bench.
    The direction from a known carrier step: the SMB100A at +1 kHz reads
    +1 kHz.
-6. **Offset.**  On the shared reference: within 1 Hz of zero, and the
-   SMB100A stepped +/-1 kHz read within 1 Hz, with whole periods of
-   the tone or the Hann mean.  Free running: recorded over an hour, to
-   characterize the SDR's oscillator.
-7. **Invariance.**  Channel filter full width 30 to 100 kHz; tuning
+6. **Offset.**  With the SMB100A on the house 10 MHz (the diagnostic):
+   within 0.1 Hz of zero, and stepped +/-1 kHz read within 0.1 Hz, with
+   whole periods of the tone or the Hann mean.  With the SMB100A on its
+   internal reference: within 0.1 Hz of the TinyGTC's reading, as a
+   single reading, and logged against it for several hours to show
+   drift is tracked.  The TinyGTC's input B shows the house standard's
+   own offset over the same hours, which bounds how well any of this
+   is known.  Both with and without modulation.
+7. **GPSDO.**  One session with the B210 rejumpered to its GPSDO:
+   offset against the house standard from a cold start until it
+   settles, to show how soon the B210 can be trusted in the field
+   without the portable 10 MHz.
+8. **Invariance.**  Channel filter full width 30 to 100 kHz; tuning
    offset from (width/2 + 20 kHz) to 200 kHz; two sample rates; level
    across the window from item 1; capture length.
-8. **Overruns.**  Induce one by loading the host: the block is dropped
+9. **Overruns.**  Induce one by loading the host: the block is dropped
    and reported.
-9. **B210 transmit, checked.**  Synthesized waveforms (whole periods of
+10. **B210 transmit, checked.**  Synthesized waveforms (whole periods of
    every tone, peak about 0.7 of full scale, TX LO offset): the SSA's
    spectrum matches J_n(beta) and nulls where predicted; own receive
    reads them.  Own receive shares a clock, so it checks deviation and
@@ -339,14 +388,14 @@ the 2015 applies.
    much as our filter, so it is compared with the same sweep
    de-emphasis off.
 5. **B210 transmit into the SSA's modulation analyzer** and
-   `modulation-sinad`: the same synthesized waveforms as Phase 2 item 9.
+   `modulation-sinad`: the same synthesized waveforms as Phase 2 item 10.
    Files hold whole cycles of every tone: 250.3 Hz with 1 kHz needs
    10 s.
 
 ## Phase 4: Setup B, a second SDR
 
 Through SoapySDR, only the device string changes.  Repeat Phase 2 items
-1, 2, 5 and 7 and Phase 3 item 1.  Results agree with the B210's within
+1, 2, 5 and 8 and Phase 3 item 1.  Results agree with the B210's within
 the larger of the two SDRs' Phase 2 item 2 floors.  An RTL dongle's
 clock (up to about 50 ppm, 7 kHz at 146 MHz) makes offset meaningless
 unless corrected; deviation scales with its sample-rate error, which is
@@ -355,7 +404,22 @@ measured from a known tone.
 ## Phase 5: Setup C, radios
 
 Wide and narrow; PL on and off; de-emphasis on and off; the power
-attenuator's time limit observed.
+attenuator's time limit observed.  Offset is logged from key-up to the
+end of each transmission, so a crystal's warm-up drift shows, and the
+time since key-up is reported with every offset.
+
+## Phase 6: Setup D, a repeater
+
+A repeater transmits for long periods, at full power, with a
+free-running, high-quality oscillator, and is measured where it is,
+with the portable 10 MHz (or the B210's GPSDO).  Its RF comes from a
+sampling port or a directional coupler, so the coupling, the
+attenuation and its continuous rating are worked out and the user says
+yes before anything is connected.  Measured: offset logged over hours,
+with the time and, if known, the temperature; deviation, PL and SINAD
+as for radios.  The repeater's receiver could be driven by the
+SMB100A at the same time, to measure through the repeater; that is a
+later decision, since it involves its duplexer.
 
 ## Records
 
@@ -370,7 +434,7 @@ and addresses stay in `work/`, not in the repository.
 
 ## Open questions
 
-1. GPSDO fitted to the B210, or the SMB100A's 10 MHz?
+1. The house 10 MHz distribution: how many outputs, at what level.
 2. Which machine the SDR is on.
 3. The SINAD audio band-pass (TODO.md).
 4. Peak deviation's bandwidth and detector (proposed above).
@@ -378,3 +442,5 @@ and addresses stay in `work/`, not in the repository.
    and a 20 dB), plus a BNC tee for S2 and a banana-to-BNC adapter for
    the 2015.
 6. DCS as well as CTCSS: later.
+7. The repeater: where its RF can be sampled, at what coupling and
+   power, and whether its receiver is tested too.
