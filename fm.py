@@ -1,0 +1,156 @@
+#
+# FM measurements from complex baseband (I/Q) samples.
+#
+# Everything here takes samples and their rate only, and knows nothing of
+# the SDR, so recordings and synthetic I/Q are measured the same way as a
+# live receiver.
+#
+
+import math
+from dataclasses import dataclass
+
+import numpy as np
+import numpy.typing as npt
+import scipy.signal
+
+# The audio low-pass for peak deviation: stopband attenuation, which for a
+# Kaiser-window design is also the passband ripple.  70 dB is 0.03 %,
+# leaving room under the 0.1 % that a tone's peak is held to.
+ATTENUATION_DB = 70.0
+# Its transition band, as a fraction of the cutoff.
+TRANSITION_FRACTION = 0.2
+# Points on its passband, where it undoes the discriminator's droop.
+PASSBAND_POINTS = 64
+# How much finer than firwin2's default its frequency grid is: at the
+# default, the step at the band's edge falls between grid points and the
+# passband droops 0.5 % at its edge for some widths.
+GRID_OVERSAMPLING = 8
+# The most audio bandwidth a sample rate takes, as a fraction of it: a
+# tone at a sixteenth of the rate has 16 samples a period, and its peak
+# is found between them to 0.06 % (at a tenth, 0.35 %).
+MAX_BANDWIDTH_FRACTION = 1 / 16
+
+
+def discriminate(
+    iq: npt.NDArray[np.complexfloating], sample_rate: float
+) -> npt.NDArray[np.float64]:
+    """
+    Returns the instantaneous frequency, in Hz, between consecutive samples.
+
+    The phase step from each sample to the next, scaled by the sample rate,
+    so deviation needs no calibration: only flat filters before this and an
+    accurate sample clock.  The result is one sample shorter than iq.  A
+    step is taken to be less than half a turn, so the deviation and offset
+    together must stay below half the sample rate.
+
+    Each step is the mean frequency over its interval, so a tone of f Hz
+    comes out scaled by sinc(f / sample_rate), as sin(x) / x: 0.7 % low
+    for 3 kHz at 48 kHz.  measure_deviation() corrects for it.
+    """
+    steps = np.angle(iq[1:] * np.conj(iq[:-1]))
+    frequency: npt.NDArray[np.float64] = steps * (sample_rate / (2 * np.pi))
+    return frequency
+
+
+def _lowpass_taps(sample_rate: float, cutoff_hz: float) -> npt.NDArray[np.float64]:
+    nyquist = sample_rate / 2
+    width = TRANSITION_FRACTION * cutoff_hz
+    most = MAX_BANDWIDTH_FRACTION * sample_rate
+    if not 0 < cutoff_hz <= most:
+        raise ValueError(
+            f"audio bandwidth {cutoff_hz} Hz does not fit: at {sample_rate} Hz"
+            f" it is at most {most} Hz, a sixteenth of the rate"
+        )
+    numtaps, beta = scipy.signal.kaiserord(ATTENUATION_DB, width / nyquist)
+    # Odd, so the filter delays by a whole number of samples.
+    numtaps |= 1
+    # The inverse of the discriminator's sinc droop, stepping to nothing
+    # in the middle of the transition band: the window widens the step to
+    # the whole band, and leaves the passband flat to its edge.
+    edge = cutoff_hz + width / 2
+    passband = np.linspace(0.0, edge, PASSBAND_POINTS)
+    taps: npt.NDArray[np.float64] = scipy.signal.firwin2(
+        numtaps,
+        [*passband, edge, nyquist],
+        [*(1 / np.sinc(passband / sample_rate)), 0.0, 0.0],
+        nfreqs=GRID_OVERSAMPLING * 2 ** math.ceil(math.log2(numtaps)) + 1,
+        window=("kaiser", beta),
+        fs=sample_rate,
+    )
+    return taps
+
+
+def _peak(audio: npt.NDArray[np.float64]) -> float:
+    """
+    The largest value audio reaches, between samples as well as on them:
+    the vertex of the parabola through the largest sample and its
+    neighbors, within 0.06 % of a tone's peak at up to a sixteenth of the
+    sample rate.  At either end of the record there is no parabola, and
+    the sample is taken as it is.
+    """
+    k = int(np.argmax(audio))
+    if not 0 < k < len(audio) - 1:
+        return float(audio[k])
+    before, at, after = audio[k - 1 : k + 2]
+    curvature = before - 2 * at + after
+    if curvature >= 0:
+        return float(at)
+    return float(at - (after - before) ** 2 / (8 * curvature))
+
+
+@dataclass(frozen=True)
+class Deviation:
+    """
+    An FM signal's carrier offset and peak deviation.
+
+    The peaks are measured from the offset, each as a magnitude, after an
+    audio low-pass of audio_bandwidth_hz, and held over the whole record:
+    a tone below the audio bandwidth reads within 0.1 % of its deviation.
+    Noise in the audio band adds to the peaks.
+    """
+
+    offset_hz: float
+    peak_positive_hz: float
+    peak_negative_hz: float
+    audio_bandwidth_hz: float
+
+
+def measure_deviation(
+    iq: npt.NDArray[np.complexfloating],
+    sample_rate: float,
+    *,
+    audio_bandwidth_hz: float,
+) -> Deviation:
+    """
+    Measures carrier offset and peak deviation.
+
+    The offset is the mean instantaneous frequency, weighted by a Hann
+    window.  A plain mean would take in the part period of each tone that
+    a record seldom holds whole, up to deviation / (2 pi tone T) over T
+    seconds: 10 Hz for 2 kHz at 61 Hz over 0.5 s, shifting both peaks by
+    that.  The window's leakage falls as the cube of the periods held: a
+    tone with ten periods in the record adds up to 0.03 % of its
+    deviation, one with twenty 0.004 %.
+
+    Only outputs of the low-pass that see a full set of samples are used,
+    so the record must be longer than the filter; the filter start-up is
+    discarded rather than measured.
+
+    Raises ValueError if the audio bandwidth is more than a sixteenth of
+    the sample rate, or the record is too short for the filter.
+    """
+    frequency = discriminate(iq, sample_rate)
+    offset = float(np.average(frequency, weights=np.hanning(len(frequency))))
+    taps = _lowpass_taps(sample_rate, audio_bandwidth_hz)
+    if len(frequency) < len(taps):
+        raise ValueError(
+            f"{len(iq)} samples is too short for the {len(taps)}-tap audio"
+            f" low-pass at {sample_rate} Hz"
+        )
+    audio = scipy.signal.oaconvolve(frequency - offset, taps, mode="valid")
+    return Deviation(
+        offset_hz=offset,
+        peak_positive_hz=_peak(audio),
+        peak_negative_hz=_peak(-audio),
+        audio_bandwidth_hz=audio_bandwidth_hz,
+    )
