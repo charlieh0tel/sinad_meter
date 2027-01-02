@@ -46,7 +46,7 @@ def _summarize(readings: Sequence[float]) -> tuple[float, float, int]:
     return (float(valid.mean()), float(valid.std()), valid.size)
 
 
-def _open_keithley(
+def open_keithley(
     resource_manager: pyvisa.ResourceManager,
     resource_name: str,
     hpf_cutoff: float | None,
@@ -152,7 +152,7 @@ def run(
 
     keithley_meter = None
     if keithley_resource_name:
-        keithley_meter = _open_keithley(
+        keithley_meter = open_keithley(
             scpi.resource_manager(keithley_resource_name),
             keithley_resource_name,
             hpf_cutoff,

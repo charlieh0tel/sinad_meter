@@ -193,7 +193,7 @@ KEITHLEY_ANSWERS = {
 
 def test_open_keithley_measures_sinad_in_the_passband() -> None:
     inst = FakeSCPI(overrides=KEITHLEY_ANSWERS)
-    meter = auto_sinad._open_keithley(
+    meter = auto_sinad.open_keithley(
         cast(pyvisa.ResourceManager, FakeResourceManager(inst)),
         "unused",
         200.0,
@@ -218,7 +218,7 @@ def test_open_keithley_measures_sinad_in_the_passband() -> None:
 def test_open_keithley_refuses_a_cutoff_it_clipped() -> None:
     inst = FakeSCPI(overrides=KEITHLEY_ANSWERS | {":SENS:DIST:LCO": "+2.50000E+01"})
     with pytest.raises(scpi.SettingsMismatch, match="LCO"):
-        auto_sinad._open_keithley(
+        auto_sinad.open_keithley(
             cast(pyvisa.ResourceManager, FakeResourceManager(inst)),
             "unused",
             25.5,
@@ -229,7 +229,7 @@ def test_open_keithley_refuses_a_cutoff_it_clipped() -> None:
 def test_open_keithley_refuses_a_function_it_did_not_take() -> None:
     inst = FakeSCPI(overrides=KEITHLEY_ANSWERS | {":SENS:FUNC": '"VOLT:AC"'})
     with pytest.raises(scpi.SettingsMismatch, match="SENS:FUNC"):
-        auto_sinad._open_keithley(
+        auto_sinad.open_keithley(
             cast(pyvisa.ResourceManager, FakeResourceManager(inst)),
             "unused",
             200.0,
@@ -240,7 +240,7 @@ def test_open_keithley_refuses_a_function_it_did_not_take() -> None:
 def test_open_keithley_raises_on_a_cutoff_it_refused() -> None:
     inst = FakeSCPI(refuse={":SENS:DIST:LCO": '-222,"Parameter data out of range"'})
     with pytest.raises(scpi.ScpiError, match="out of range"):
-        auto_sinad._open_keithley(
+        auto_sinad.open_keithley(
             cast(pyvisa.ResourceManager, FakeResourceManager(inst)),
             "unused",
             200.0,
