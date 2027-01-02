@@ -21,6 +21,18 @@
   plausible number, measuring whatever peak is there.  Flag those
   records instead.
 
+- `auto_sinad.py` and `sinad_meter.py` should measure the same band as
+  SINAD from I/Q: flat from 300 to 3000 Hz inclusive, so the third
+  harmonic of 1 kHz is counted in full.  Today `auto_sinad.py` has 200
+  to 4000 Hz hard-coded, and `sinad_meter.py` has no filter unless given
+  one.  Do it after SINAD from I/Q, in its own PR, with that filter:
+  `make_audio_filter(fs, 300, 3000)` is 6 dB down at both edges.
+  `sinad_meter.py` should default to the band, print it with the
+  reading, and have a way to turn it off; `auto_sinad.py` should record
+  it with each result.  Noise-limited readings will rise by about 1.1 to
+  1.3 dB near 12 dB, so older results do not compare directly, and the
+  Keithley 2015's own filter will not match ours exactly.
+
 ## Robustness
 
 - `source_digilent.read()` polls for `DwfState.Done` with no timeout and
