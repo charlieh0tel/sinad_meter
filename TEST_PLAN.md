@@ -567,7 +567,41 @@ where the other figures have noise only.  With 1 kHz alone the I/Q reads
 PL at 67.0, 100.0 and 250.3 Hz changes the I/Q's SINAD by 0.01 dB at
 most, and reads its frequency exactly and its deviation 0.6 to 0.7% low,
 as external FM is.  The 2015 falls to 11 to 13 dB with PL on, as
-expected.  Left for the SSA in modulation mode: its own SINAD, and noise.
+expected.
+
+Run with the SSA in modulation mode, 2027-01-02 (`modulation_check.py`):
+146.52 MHz at 3 and 5 kHz deviation, 927 MHz at 1.5 and 2.5 kHz.  The
+worst error against the set SINAD:
+
+| Signal | I/Q | SSA | 2015 |
+| --- | --- | --- | --- |
+| 1 and 2 kHz, 6.99 to 30.46 dB | 0.01 dB | 0.11 dB | 0.01 dB |
+| The same at 20.04 dB with PL | 0.01 dB | 0.02 dB | Not valid |
+| Noise, 12.30 and 20.04 dB | 0.01 dB | 1.1 dB high | 0.7 dB low, mean of 8 |
+
+- The noise is lines 10 Hz apart in random phase, from 350 Hz to 1.5 or
+  2.95 kHz, so its power is known exactly.  The SSA's scatter on it is its
+  20 ms captures, six to a reading; here it was 0 to 1.1 dB high, more
+  than the 0.35 dB of the references table.  Single readings of the 2015
+  spread over 1.4 to 3.4 dB.
+- The first noise runs played it at 50 kSa/s, where the signal received
+  was 0.5 dB down by 3 kHz, and the I/Q read 0.15 dB high on noise to
+  2.95 kHz.  At 250 kSa/s it is flat within about 0.02 dB and the I/Q
+  reads right.  The I/Q and 2015 figures in the table are at 250 kSa/s;
+  the SSA's are from the first runs, its 1.1 dB on noise to 1.5 kHz.
+- Peak deviation: the SSA reads 0.2 to 0.8% under the I/Q on tones, and
+  up to 6% under on noise, whose peaks its short captures miss.  PL
+  deviation agrees within 6 Hz, and PL frequency exactly.
+- De-emphasis, 1 kHz with a second tone at 400, 500, 700, 1500, 2000,
+  2500 and 2900 Hz: within 0.014 dB of computed, on and off.
+- **Near 927 MHz the SDR receives bursts that are not the bench's**: with
+  the SMB100A's RF off, 6 in 30 s, 1 to 15 ms long, most about 100 kHz
+  wide, from 926.3 to 926.8 MHz; none in 15 s at 146.52 MHz.  Their
+  source and way in are not known.  One reached 0.93 of full scale and
+  the capture was refused; the scripts now take such a capture again, up
+  to three times, and say so.  A weaker burst passes unseen.
+
+Of this phase, only item 5, the B210's transmitter, is left.
 
 1. **SINAD at 146.52 MHz.**  Two tones from 6.99 to 30.46 dB, and noise to
    1.5 and 3 kHz, with the audio bands matched across instruments first.
