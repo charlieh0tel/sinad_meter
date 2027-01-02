@@ -282,6 +282,9 @@ Done (`fm.py`, `tests/test_fm.py`): offset and peak deviation from 1.5
 to 5 kHz, offsets, part periods, peaks between samples, a PL tone under
 a test tone, a tone outside the band.  Worst error 0.066%.
 
+Done (`iq_pl.py`, `tests/test_iq_pl.py`): item 5.  Frequency within 0.03
+Hz and deviation within 0.1% on clean I/Q.
+
 Done (`iq_sinad.py`, `tests/test_iq_sinad.py`): items 4, 6 and 7, and
 the SINAD part of item 8.  The band-pass alone takes the PL out, up to
 254.1 Hz, on audio decimated to about 48 kHz, so nothing is subtracted.
@@ -469,8 +472,8 @@ the SMB100A at -10 dBm.
    | 927 MHz | 2.5 kHz | 7.2 Hz rms | 47 dB | 31 dB |
 
    At 146.52 MHz the limit is now the second harmonic, 59 dB down: on
-   internal FM it is 84 dB or more.  Whether it is the 33512B's or MOD
-   EXT's is not known.
+   internal FM it is 84 dB or more.  It is the SMB100A's external FM: the
+   33512B's 1 kHz alone reads 78 dB SINAD on the 2015 (Phase 3).
 5. **Deviation and sign from I/Q.**  Each deviation within 0.5% of the
    null, then the asymmetric waveform of Phase 1 item 2 on the bench.
    The direction from a known carrier step: the SMB100A at +1 kHz reads
@@ -543,6 +546,28 @@ in one arb on channel 1 (phase locked, exact ratio, amplitude corrected
 for the arb's peak scaling), PL or noise on channel 2, summed by
 `SOUR1:COMB:FEED CH2`.  The second tone is a harmonic, 2 or 3 kHz, so
 the 2015 applies.
+
+Checked early, 2027-01-02, with the SSA still in spectrum mode
+(`sinad_check.py`): one run, B210 on its internal clock, 2 s captures,
+at 146.52 MHz with 3 kHz deviation and 927 MHz with 2.5 kHz.  Both
+tones are one arb, so their ratio is exact.  The worst error against the
+set SINAD of 6.99, 12.3, 20.04 and 30.46 dB, over both carriers:
+
+| Second tone | I/Q | I/Q, de-emphasis on | 2015 |
+| --- | --- | --- | --- |
+| 2 kHz | 0.01 dB | 0.01 dB | 0.01 dB |
+| 3 kHz | 0.14 dB | 0.15 dB | 0.02 dB |
+| 1.5 kHz | 0.01 dB | 0.02 dB | 1.8 dB: not a harmonic |
+
+The 0.14 dB is at 30.46 dB; to 20.04 dB it is 0.03.  External FM's own
+third harmonic, 66 dB down, can do that: it adds to the second tone,
+where the other figures have noise only.  With 1 kHz alone the I/Q reads
+58.3 dB at 146.52 MHz and 57.7 dB at 927 MHz.
+
+PL at 67.0, 100.0 and 250.3 Hz changes the I/Q's SINAD by 0.01 dB at
+most, and reads its frequency exactly and its deviation 0.6 to 0.7% low,
+as external FM is.  The 2015 falls to 11 to 13 dB with PL on, as
+expected.  Left for the SSA in modulation mode: its own SINAD, and noise.
 
 1. **SINAD at 146.52 MHz.**  Two tones from 6.99 to 30.46 dB, and noise to
    1.5 and 3 kHz, with the audio bands matched across instruments first.
