@@ -273,14 +273,21 @@ numbers out of the repository.
    SoapySDR bindings import.
 3. External FM: ee-instruments PR 565 adds `set_external_fm()` to the
    signal generator base class.  Move the pin past it once merged.
-4. Decide the SINAD audio band-pass (TODO.md): it blocks Phase 1 items
-   4 and 6.
+4. The SINAD audio band-pass, decided 2027-01-01: flat from 300 to 3000
+   Hz inclusive, and gone by 254.1 Hz, the highest PL tone here.
 
 ## Phase 1: synthetic I/Q (in CI)
 
 Done (`fm.py`, `tests/test_fm.py`): offset and peak deviation from 1.5
 to 5 kHz, offsets, part periods, peaks between samples, a PL tone under
 a test tone, a tone outside the band.  Worst error 0.066%.
+
+Done (`iq_sinad.py`, `tests/test_iq_sinad.py`): items 4, 6 and 7, and
+the SINAD part of item 8.  The band-pass alone takes the PL out, up to
+254.1 Hz, on audio decimated to about 48 kHz, so nothing is subtracted.
+Where noise sets the SINAD, `sinad.measure()` scatters by 0.16 dB (one
+sigma) over a 2 s record and 0.08 dB over 8 s, with no bias seen: to
+compare within 0.1 dB, captures must be longer or averaged.
 
 To do, each with an exact answer:
 
@@ -618,7 +625,7 @@ and addresses stay in `work/`, not in the repository.
 1. The house 10 MHz: not used by the SDR since its GPS module was
    fitted.
 2. Which machine the SDR is on: shack, over USB 3.
-3. The SINAD audio band-pass (TODO.md).
+3. The SINAD audio band-pass: decided.
 4. Peak deviation's bandwidth and detector: decided (see "Peak
    deviation").
 5. Pads on hand: 1 to 10 dB.  Setup A needs 30 dB for the RX pad (any
