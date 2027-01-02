@@ -11,6 +11,7 @@ import numpy as np
 import numpy.typing as npt
 from ee_instruments import rs_smb100a
 
+import bessel_null
 import fm
 import level_sweep
 import sdr
@@ -65,17 +66,10 @@ def lines(audio: fm.AudioSpectrum) -> list[tuple[float, float]]:
     return sorted(found, key=lambda line: -line[1])
 
 
-def report(iq: npt.NDArray[np.complexfloating]) -> None:
-    peak = float(np.max(np.maximum(np.abs(iq.real), np.abs(iq.imag))))
-    if peak > level_sweep.MAX_PEAK:
-        raise setup_a.BenchError(f"peak {peak:.2f} of full scale: overload")
-    audio = fm.measure_audio_spectrum(
-        iq, level_sweep.SAMPLE_RATE, resolution_hz=RESOLUTION_HZ
-    )
+def report(iq: npt.NDArray[np.complexfloating], sample_rate: float) -> None:
+    audio = fm.measure_audio_spectrum(iq, sample_rate, resolution_hz=RESOLUTION_HZ)
     halves = [
-        fm.measure_audio_spectrum(
-            half, level_sweep.SAMPLE_RATE, resolution_hz=RESOLUTION_HZ
-        )
+        fm.measure_audio_spectrum(half, sample_rate, resolution_hz=RESOLUTION_HZ)
         for half in np.array_split(iq, 2)
     ]
     for low, high in BANDS_HZ:
@@ -129,9 +123,11 @@ def run(sdr_args: str) -> None:
                     gen.set_output(True)
                     for setup in SETUPS:
                         set_modulator(gen, setup)
-                        [iq] = rx.capture(round(SECONDS * level_sweep.SAMPLE_RATE))
+                        iq, rate = bessel_null.capture_channel(
+                            rx, round(SECONDS * level_sweep.SAMPLE_RATE)
+                        )
                         print(f"{frequency_hz / 1e6:g} MHz, {setup.name}:")
-                        report(iq)
+                        report(iq, rate)
                     gen.set_output(False)
         finally:
             gen.set_output(False)

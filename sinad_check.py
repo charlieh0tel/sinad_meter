@@ -20,7 +20,6 @@ import external_fm
 import fm
 import iq_pl
 import iq_sinad
-import level_sweep
 import sdr
 import setup_a
 
@@ -105,11 +104,9 @@ def show(
     ratio: float,
     second_hz: float,
 ) -> None:
-    iq = bessel_null.capture(rx, SAMPLES)
+    iq, rate = bessel_null.capture_channel(rx, SAMPLES)
     plain, weighted = (
-        iq_sinad.measure_sinad(
-            iq, level_sweep.SAMPLE_RATE, fm.REFERENCE_TONE_HZ, deemphasis=on
-        ).sinad_db
+        iq_sinad.measure_sinad(iq, rate, fm.REFERENCE_TONE_HZ, deemphasis=on).sinad_db
         for on in (False, True)
     )
     weight = math.sqrt(fm.deemphasis_power(np.array([second_hz]))[0])
@@ -117,7 +114,7 @@ def show(
         value for _ in range(READINGS) if (value := meter.read_value()) is not None
     ]
     shown = f"{np.median(readings):6.2f}" if readings else "no reading"
-    pl = iq_pl.measure_pl(iq, level_sweep.SAMPLE_RATE)
+    pl = iq_pl.measure_pl(iq, rate)
     pl_shown = (
         f"  PL {pl.frequency_hz:.2f} Hz at {pl.deviation_hz:.1f} Hz" if pl else ""
     )

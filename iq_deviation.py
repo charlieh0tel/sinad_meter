@@ -17,7 +17,6 @@ import level_sweep
 import sdr
 import setup_a
 
-RATE = level_sweep.SAMPLE_RATE
 # The plan's, for wide and narrow channels.
 AUDIO_BANDWIDTHS_HZ = (15e3, 7.5e3)
 BLOCK_S = 0.1
@@ -34,10 +33,10 @@ REPEATS = 3
 def show_peaks(rx: sdr.Receiver, positive_hz: float, negative_hz: float) -> None:
     """Prints the peaks' errors against those expected, at each bandwidth,
     by the median and the largest block."""
-    iq = bessel_null.capture(rx, SAMPLES)
+    iq, rate = bessel_null.capture_channel(rx, SAMPLES)
     for bandwidth_hz in AUDIO_BANDWIDTHS_HZ:
         peaks = fm.measure_block_peaks(
-            iq, RATE, audio_bandwidth_hz=bandwidth_hz, block_s=BLOCK_S
+            iq, rate, audio_bandwidth_hz=bandwidth_hz, block_s=BLOCK_S
         )
         sides = (
             ("+", peaks.positive_hz, positive_hz),
@@ -87,11 +86,9 @@ def measure_offsets(
         readings = np.array(
             [
                 fm.measure_deviation(
-                    bessel_null.capture(rx, level_sweep.SAMPLES * 8),
-                    RATE,
+                    *bessel_null.capture_channel(rx, level_sweep.SAMPLES * 8),
                     audio_bandwidth_hz=AUDIO_BANDWIDTHS_HZ[0],
                 ).offset_hz
-                - level_sweep.TUNING_OFFSET_HZ
                 for _ in range(REPEATS)
             ]
         )

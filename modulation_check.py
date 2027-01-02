@@ -29,7 +29,6 @@ import external_fm
 import fm
 import iq_pl
 import iq_sinad
-import level_sweep
 import sdr
 import setup_a
 import sinad_check
@@ -202,21 +201,17 @@ def compare(
     frequency_hz: float,
     audio: Audio,
 ) -> None:
-    iq = bessel_null.capture(rx, SAMPLES)
+    iq, rate = bessel_null.capture_channel(rx, SAMPLES)
     sinads = "  ".join(
         f"{label} set {audio.sinad_db(deemphasis=on):6.2f} I/Q {measured.sinad_db:7.3f}"
         for label, on in (("flat", False), ("de-emphasis", True))
         for measured in [
-            iq_sinad.measure_sinad(
-                iq, level_sweep.SAMPLE_RATE, fm.REFERENCE_TONE_HZ, deemphasis=on
-            )
+            iq_sinad.measure_sinad(iq, rate, fm.REFERENCE_TONE_HZ, deemphasis=on)
         ]
     )
-    peaks = fm.measure_block_peaks(
-        iq, level_sweep.SAMPLE_RATE, audio_bandwidth_hz=7.5e3, block_s=0.1
-    )
+    peaks = fm.measure_block_peaks(iq, rate, audio_bandwidth_hz=7.5e3, block_s=0.1)
     peak_hz = np.median(peaks.positive_hz + peaks.negative_hz) / 2
-    pl = iq_pl.measure_pl(iq, level_sweep.SAMPLE_RATE)
+    pl = iq_pl.measure_pl(iq, rate)
     pl_shown = f"  PL {pl.frequency_hz:.2f} Hz {pl.deviation_hz:.0f}" if pl else ""
     theirs = (
         read_ssa(ssa, frequency_hz, audio.captures)

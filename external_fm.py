@@ -18,7 +18,6 @@ from ee_instruments.function_generator import Function, Load, Waveform
 
 import bessel_null
 import fm
-import level_sweep
 import setup_a
 
 CHANNEL = 1
@@ -105,10 +104,13 @@ def fm_sources(output: keysight_33500b.Channel) -> dict[str, bessel_null.Modulat
 
 
 def report_residual(
-    iq: npt.NDArray[np.complexfloating], tone_hz: float, set_hz: float
+    iq: npt.NDArray[np.complexfloating],
+    sample_rate: float,
+    tone_hz: float,
+    set_hz: float,
 ) -> None:
     """Prints the tone's deviation and what else is in BAND_HZ."""
-    audio = fm.measure_audio_spectrum(iq, level_sweep.SAMPLE_RATE, resolution_hz=1.0)
+    audio = fm.measure_audio_spectrum(iq, sample_rate, resolution_hz=1.0)
 
     def line(hz: float) -> float:
         return audio.rms_hz(hz - TONE_HALF_HZ, hz + TONE_HALF_HZ, deemphasis=False)
@@ -147,8 +149,8 @@ def run(sdr_args: str) -> None:
                         set_hz = modulate(
                             gen, fm.REFERENCE_TONE_HZ, round(null.deviation_hz)
                         )
-                        iq = bessel_null.capture(rx, RESIDUAL_SAMPLES)
-                        report_residual(iq, fm.REFERENCE_TONE_HZ, set_hz)
+                        iq, rate = bessel_null.capture_channel(rx, RESIDUAL_SAMPLES)
+                        report_residual(iq, rate, fm.REFERENCE_TONE_HZ, set_hz)
 
 
 def run_pl(sdr_args: str) -> None:
