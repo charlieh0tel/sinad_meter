@@ -32,6 +32,9 @@ MAX_BANDWIDTH_FRACTION = 1 / 16
 # Land mobile de-emphasis, and the tone its gain is stated relative to.
 DEEMPHASIS_S = 750e-6
 REFERENCE_TONE_HZ = 1000.0
+# What audio() keeps, and the least sample rate it gives.
+AUDIO_LOWPASS_HZ = 7.5e3
+AUDIO_RATE_HZ = 48e3
 
 
 def discriminate(
@@ -132,6 +135,16 @@ def demodulate(
         )
     audio = scipy.signal.oaconvolve(frequency - offset, taps, mode="valid")
     return offset, audio
+
+
+def audio(
+    iq: npt.NDArray[np.complexfloating], sample_rate: float
+) -> tuple[npt.NDArray[np.float64], float]:
+    """The demodulated audio up to AUDIO_LOWPASS_HZ, and its sample rate:
+    the I/Q's over a whole number, and no less than AUDIO_RATE_HZ."""
+    _, demodulated = demodulate(iq, sample_rate, AUDIO_LOWPASS_HZ)
+    step = int(sample_rate // AUDIO_RATE_HZ)
+    return demodulated[::step], sample_rate / step
 
 
 def measure_deviation(
