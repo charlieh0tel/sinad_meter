@@ -10,6 +10,7 @@ import sys
 from contextlib import closing
 
 import numpy as np
+import numpy.typing as npt
 from ee_instruments import config, keithley_2015, keysight_33500b, rs_smb100a, scpi
 from ee_instruments.function_generator import Function, Load, Waveform
 
@@ -31,7 +32,7 @@ SECONDS_HZ = (3000.0, 2000.0, 1500.0)
 # One waveform holds whole periods of every tone.
 ARB_S = 2e-3
 ARB_POINTS = 500
-ARB_NAME = "TWOTONE"
+ARB_NAME = "AUDIO"
 PL_TONES_HZ = (67.0, 100.0, 250.3)
 PL_SHARE = 0.2
 PL_SINAD_DB = 20.04
@@ -48,29 +49,34 @@ def sinad_for(ratio: float) -> float:
     return 10 * math.log10(1 + 1 / ratio**2) if ratio else math.inf
 
 
-def set_two_tones(
-    output: keysight_33500b.Channel, ratio: float, second_hz: float, peak_v: float
-) -> float:
-    """Plays 1 kHz and a second tone as one waveform that reaches peak_v,
-    and returns the 1 kHz tone's own peak in volts."""
+def two_tones(ratio: float, second_hz: float) -> npt.NDArray[np.float64]:
+    """1 kHz and a second tone, over ARB_S."""
     t = np.arange(ARB_POINTS) * ARB_S / ARB_POINTS
-    wave = np.sin(2 * np.pi * fm.REFERENCE_TONE_HZ * t) + ratio * np.sin(
-        2 * np.pi * second_hz * t
-    )
-    scale = float(np.max(np.abs(wave)))
+    first = np.sin(2 * np.pi * fm.REFERENCE_TONE_HZ * t)
+    return np.asarray(first + ratio * np.sin(2 * np.pi * second_hz * t), np.float64)
+
+
+def play(
+    output: keysight_33500b.Channel,
+    wave: npt.NDArray[np.float64],
+    seconds: float,
+    peak_v: float,
+) -> None:
+    """Repeats a waveform `seconds` long, scaled to reach peak_v."""
+    scaled = wave / np.max(np.abs(wave))
     awg, source = output.generator, f"SOUR{output.channel}"
     # The waveform playing cannot be replaced: play a sine meanwhile.
     awg.set(
         f"{source}:FUNC SIN",
         f"{source}:DATA:VOL:CLE",
-        f"{source}:DATA:ARB {ARB_NAME},"
-        + ",".join(f"{value:.6f}" for value in wave / scale),
+        f"{source}:DATA:ARB {ARB_NAME}," + ",".join(f"{v:.6f}" for v in scaled),
         f'{source}:FUNC:ARB "{ARB_NAME}"',
-        f"{source}:FUNC:ARB:SRAT {ARB_POINTS / ARB_S}",
+        f"{source}:FUNC:ARB:SRAT {len(wave) / seconds}",
         f"{source}:FUNC ARB",
-        f"{source}:VOLT {2 * peak_v}",
+        # An arb's amplitude is its own peak to peak, which is under twice its
+        # peak if one side is lower.
+        f"{source}:VOLT {peak_v * float(np.ptp(scaled)):.4f}",
     )
-    return peak_v / scale
 
 
 def set_pl(output: keysight_33500b.Channel, pl_hz: float | None) -> None:
@@ -129,16 +135,19 @@ def check_carrier(
 ) -> None:
     gen.set_external_fm(deviation_hz=deviation_hz)
     set_pl(output, None)
-    set_two_tones(output, 0.0, fm.REFERENCE_TONE_HZ, external_fm.DRIVE_V_PEAK)
+    play(output, two_tones(0.0, fm.REFERENCE_TONE_HZ), ARB_S, external_fm.DRIVE_V_PEAK)
     show(rx, meter, "1 kHz alone", 0.0, fm.REFERENCE_TONE_HZ)
     for second_hz in SECONDS_HZ:
         for sinad_db in SINADS_DB:
             ratio = ratio_for(sinad_db)
-            set_two_tones(output, ratio, second_hz, external_fm.DRIVE_V_PEAK)
+            play(output, two_tones(ratio, second_hz), ARB_S, external_fm.DRIVE_V_PEAK)
             show(rx, meter, f"with {second_hz:g} Hz", ratio, second_hz)
     ratio = ratio_for(PL_SINAD_DB)
-    set_two_tones(
-        output, ratio, SECONDS_HZ[0], (1 - PL_SHARE) * external_fm.DRIVE_V_PEAK
+    play(
+        output,
+        two_tones(ratio, SECONDS_HZ[0]),
+        ARB_S,
+        (1 - PL_SHARE) * external_fm.DRIVE_V_PEAK,
     )
     for pl_hz in (None, *PL_TONES_HZ):
         set_pl(output, pl_hz)
