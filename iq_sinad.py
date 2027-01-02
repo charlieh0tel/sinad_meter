@@ -17,10 +17,6 @@ import sinad
 BAND_HZ = (300.0, 3000.0)
 TRANSITION_HZ = 46.0
 ATTENUATION_DB = 70.0
-# The audio is low-passed to this before its sample rate is reduced, by a
-# whole number, to no less than AUDIO_RATE_HZ.
-LOWPASS_HZ = 7.5e3
-AUDIO_RATE_HZ = 48e3
 # Points the filter's response is given at across the band, and how finely
 # its design grid divides the transition.
 BAND_POINTS = 256
@@ -79,12 +75,9 @@ def measure_sinad(
     reading scatters by 0.16 dB (one sigma) over 2 s, and by 0.08 over 8 s.
 
     Raises ValueError if the record is too short for them, or the sample
-    rate is under sixteen times LOWPASS_HZ.
+    rate is under sixteen times fm.AUDIO_LOWPASS_HZ.
     """
-    _, audio = fm.demodulate(iq, sample_rate, LOWPASS_HZ)
-    step = int(sample_rate // AUDIO_RATE_HZ)
-    audio = audio[::step]
-    audio_rate = sample_rate / step
+    audio, audio_rate = fm.audio(iq, sample_rate)
     taps = band_taps(audio_rate, deemphasis=deemphasis)
     if len(audio) < 2 * len(taps):
         raise ValueError(
