@@ -15,7 +15,10 @@ LIMIT = ":SOUR:POW:LIM:AMPL"
 # From the SMB100A's output to the SDR's RX2, nominal.
 RX2_LOSS_DB = 42.4
 SDR_ARGS = "driver=uhd,type=b200"
-SDR_CLOCK = "external"
+# The SDR's own clock adds the least noise; the GPS module's is for carrier
+# offset.  With the module fitted "external" is not to be used.
+SDR_CLOCK = "internal"
+SDR_GPS_CLOCK = "gpsdo"
 
 
 class BenchError(RuntimeError):

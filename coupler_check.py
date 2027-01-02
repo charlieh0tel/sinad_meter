@@ -118,7 +118,6 @@ def run(sdr_args: str) -> int:
         sdr.Receiver(sdr_args, channels, tuning, clock_source=setup_a.SDR_CLOCK) as rx,
         setup_a.generator() as gen,
     ):
-        print("B210 ref_locked:", rx.sensor("ref_locked"))
         print("B210 actual:", rx.actual())
         gen.set_frequency(FREQUENCY_HZ)
         setup_a.set_level(gen, LEVEL_DBM)

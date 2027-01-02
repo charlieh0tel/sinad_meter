@@ -105,8 +105,6 @@ def sweep_at(
         sdr.Tuning(frequency_hz - TUNING_OFFSET_HZ, SAMPLE_RATE, GAIN_DB),
         clock_source=setup_a.SDR_CLOCK,
     ) as rx:
-        if (locked := rx.sensor("ref_locked")) != "true":
-            raise setup_a.BenchError(f"SDR ref_locked reads {locked}")
         print("SDR:", rx.actual())
 
         def measure(source_dbm: float, gain_db: float) -> Point:

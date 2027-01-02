@@ -150,8 +150,8 @@ def main() -> int:
     parser.add_argument(
         "--clock",
         default=setup_a.SDR_CLOCK,
-        choices=("external", "internal"),
-        help="the SDR's reference",
+        choices=(setup_a.SDR_CLOCK, setup_a.SDR_GPS_CLOCK),
+        help="the SDR's reference: the GPS module's for offset",
     )
     args = parser.parse_args()
     run(args.sdr, args.clock)
