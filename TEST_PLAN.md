@@ -494,6 +494,10 @@ the SMB100A at -10 dBm.
    rest is noise, which adds to a peak.  On the house 10 MHz 927 MHz
    reads up to +0.8% and +1.2%, and its largest block +4.5%.
 
+   Repeated 2027-01-02 with the channel filter: 7.5 kHz audio is +0.10 to
+   +0.35% on the internal clock, as before, and up to +0.61% at 927 MHz on
+   the GPS module, so deviation is read on the internal clock.
+
    Signs are right: a 1 kHz cosine and half as much 2 kHz put the higher
    peak on the positive side, and on the negative with the 33512B's
    output inverted.  The higher peak is within 0.6% of that set.  The
@@ -508,12 +512,33 @@ the SMB100A at -10 dBm.
    tracked.  The absolute offset is recorded but checked against the
    house standard only, until Phase 7.
 
-   Run 2027-01-01, but **not met**.  The direction is right, and at
+   Run 2027-01-01, but **not met** then.  The direction is right, and at
    146.52 MHz steps of 1 kHz read within 0.34 Hz; at 927 MHz within 2.7
    Hz on the B210's internal clock and 7 Hz on the house 10 MHz, by its
    steps (item 2).  The SMB100A itself wanders several Hz in a minute at
    927 MHz, as the SSA also saw, so 0.1 Hz cannot be shown with it on
-   its own oscillator.  The log over hours has not been run.
+   its own oscillator.
+
+   **Met 2027-01-02 with the SMB100A on a rubidium 10 MHz**, the B210 on
+   its GPS module and the channel filter in place, with and without FM:
+
+   | Carrier | 1 kHz steps, error at most | Three readings within | Back at the start |
+   | --- | --- | --- | --- |
+   | 146.52 MHz | 0.004 Hz | 0.018 Hz | 0.007 Hz |
+   | 927 MHz | 0.05 Hz | 0.10 Hz | 0.07 Hz |
+
+   On the B210's internal clock the steps are within 0.05 and 0.12 Hz.
+   FM on or off moves the offset 0.01 Hz at 146.52 MHz and 0.07 Hz at 927.
+   The rubidium reads 2 to 3 parts in 10^10 low by the GPS module, whose
+   lock to GPS was not read in this run.  The B210's internal clock makes
+   the same carrier read 2.83 parts in 10^6 high.
+
+   The SMB100A did lock to it: the carrier moved by 1.23 parts in 10^7 at
+   both frequencies, and back.  The rubidium adds no noise: 300 to 3000 Hz
+   residual FM is 0.78 to 0.79 Hz rms at 927 MHz and 0.24 to 0.25 at
+   146.52, on either reference.  The scripts cannot select the reference
+   yet, so this used a wrapper outside the repository: it waits for the
+   driver to check the lock.  The log over hours has not been run.
 7. **GPSDO.**  The SMB100A's offset read through the B210's GPS
    module, from a cold start until it settles, to show how soon the
    B210 can be trusted in the field.
@@ -612,8 +637,8 @@ steady within 2% (`modulation_check.py --no-ssa`): all 72 readings with a
 set SINAD are within 0.014 dB of it, and 0.02 dB with de-emphasis on.
 Three captures, all at 927 MHz, were dropped for a level that varied by
 2.2 to 5.0%, and taken again.  A steady signal in the channel under 2% of
-the carrier still passes unseen.  The deviation, offset and residual FM
-runs of Phase 2 have not been repeated with the filter.
+the carrier still passes unseen.  Phase 2's deviation and offset were
+repeated with the filter, and the residual FM in part.
 
 Of this phase, only item 5, the B210's transmitter, is left.
 
