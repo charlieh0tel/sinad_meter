@@ -107,16 +107,22 @@ For MOD EXT's response at PL frequencies, a 67.0 Hz tone nulls at
 Serves Phases 2 and 3: the SMB100A or the B210's transmitter as the
 source, the SSA and the B210's receiver as the receivers.  S1 is the
 bench's one resistive splitter (ZFRSC-42, 6 dB between any two ports);
-S2 is a plain coax tee (3.5 dB per path into 50 ohm arms), kept close to
-S1 and the pads, which isolate it.  The pads are stacked 10 dB pads:
-three for 30 dB, two for 20 dB.
+S2 is a Mini-Circuits ZFDC-20-4-S+ directional coupler (1 to
+1000 MHz, 19.5 +/-0.5 dB coupling, 0.4 dB main-line loss, 27 dB
+directivity typical, 23 dB above 500 MHz, 2 W maximum): S1 into its
+input (port 3), its output (port 1) to the RX pad, its coupled port
+(port 2) to the TX pad.  So the SMB100A reaches RX2 through the main
+line and TX/RX only through the coupling, and the B210's transmitter
+enters at the coupled port, reaching S1 at the coupling and RX2 only
+through the directivity.  The pads are stacked 10 dB pads: three for
+30 dB, one for 10 dB.
 
 ![Setup A: the standing cabling](images/setup_a.svg)
 
 Red levels are with the SMB100A as the source at -10 dBm; purple ones
-with the B210 transmitting at +10 dBm on TX/RX.  Every port reaches
-every other: the B210 reaches the SSA and the SMB100A's output, and the
-SMB100A reaches the B210's TX/RX port as well as RX2.  The B210
+with the B210 transmitting at +10 dBm on TX/RX.  The B210 reaches the SSA and the SMB100A's output, and the SMB100A
+reaches the B210's TX/RX port as well as RX2; the B210 reaches its own
+RX2 only through the coupler's directivity.  The B210
 transmits on channel B's TX/RX and receives on channel A's RX2
 (proposed), so both work at once.
 
@@ -125,9 +131,10 @@ mismatch leave the absolute level at RX2 known to about 1 dB until each
 path is calibrated once, before cabling, and the calibration recorded.
 The SMB100A's output off changes its match, so small level shifts
 between runs are normal.  Nulls are ratios through a linear network, so
-they are unaffected.  Own receive also sees the B210's on-board leakage
-from TX to RX, which may be comparable to the cable path: check it once
-by lifting the cable.
+they are unaffected.  Own receive goes through the coupler's isolation, about 46 dB, so
+the B210's on-board leakage from TX to RX may be larger than the cable
+path: own receive is a functional check only, and its level is not
+defined.
 
 Control: each instrument as in the site's `instruments.toml`, the 2015
 on GPIB through the E5810A.
@@ -135,22 +142,23 @@ on GPIB through the E5810A.
 | Path | Setting | Level |
 | --- | --- | --- |
 | SMB100A to SSA | -10 dBm | -16 dBm |
-| SMB100A to B210 RX2 | -10 dBm | -49.5 dBm |
-| SMB100A to B210 TX/RX | -10 dBm | -39.5 dBm |
-| B210 TX to SSA | +10 dBm | -19.5 dBm |
-| B210 TX to its own RX2 | +10 dBm | -43.5 dBm, network path only |
-| B210 TX to SMB100A RF OUT | +10 dBm | -19.5 dBm |
-| SMB100A at its level limit | -5 dBm | -44.5 dBm at RX2, -34.5 dBm at TX/RX |
-| B210 TX at maximum | +20 dBm | -33.5 dBm at RX2, -9.5 dBm at the SSA |
-| SMB100A with no limit | +14 dBm, its maximum [ee]: must never happen | -25.5 dBm at RX2, **-15.5 dBm at TX/RX** |
+| SMB100A to B210 RX2 | -10 dBm | -46.4 dBm |
+| SMB100A to B210 TX/RX | -10 dBm | -45.5 dBm |
+| B210 TX to SSA | +10 dBm | -25.5 dBm |
+| B210 TX to its own RX2 | +10 dBm | about -76 dBm (-72 above 500 MHz), network path only |
+| B210 TX to SMB100A RF OUT | +10 dBm | -25.5 dBm |
+| SMB100A at its level limit | -5 dBm | -41.4 dBm at RX2, -40.5 dBm at TX/RX |
+| B210 TX at maximum | +20 dBm | -15.5 dBm at the SSA |
+| SMB100A with no limit | +14 dBm, its maximum [ee]: must never happen | -22.4 dBm at RX2, **-21.5 dBm at TX/RX** |
 
 Proposed, to be confirmed against the actual parts before cabling:
 
 - **Never more than -15 dBm into the SDR**, at RX2 or TX/RX, whether
   or not the B210 is streaming: TX/RX can also be selected as a receive
-  input.  The pads are the protection at RX2; at TX/RX they leave only
-  0.5 dB, since the SMB100A's maximum, +14 dBm [ee], would put
-  -15.5 dBm there.  So the SMB100A's level limit
+  input.  The pads are the protection at RX2, and the coupling plus the
+  TX pad at TX/RX: the SMB100A's maximum, +14 dBm [ee], would put
+  -22.4 dBm at RX2 and -21.5 dBm at TX/RX, 6.5 dB under the limit.
+  That margin is for a mistake, not for use: the SMB100A's level limit
   (`:SOUR:POW:LIM:AMPL`) is set at -5 dBm at the start of every
   session, before its output is turned on, and read back with
   `:SOUR:POW:LIM:AMPL?`.  A level above the limit queues -221, "Pep
@@ -159,11 +167,14 @@ Proposed, to be confirmed against the actual parts before cabling:
   not measured: treat that error as a stop.  The limit survives a
   preset [ee], so at the end, after `OUTP OFF`, restore it to its
   default, 14 dBm.
-- The TX pad stays at 20 dB, not 10: 10 dB would give the B210 a better
-  margin at the SSA (-9.5 dBm) but put the SMB100A's full output at
-  -5.5 dBm into TX/RX.  With 20 dB the SSA sees -19.5 dBm with the B210
-  at +10 dBm, 10.5 dB over the modulation analyzer's -30 dBm minimum; it
-  needs at least -0.5 dBm from the B210.
+- The TX pad is 10 dB.  With the B210 at +10 dBm the SSA sees
+  -25.5 dBm, 4.5 dB over the modulation analyzer's -30 dBm minimum; it
+  needs at least +5.5 dBm from the B210, and +8.5 dBm to pass the gate
+  below.  If the B210 can't reach that at the test frequency, the 6 dB
+  pad replaces the 10 dB one: the B210 then needs +4.5 dBm, and the
+  SMB100A's maximum would put -17.5 dBm at TX/RX.  A ZEDC-15-2B
+  (15 dB) at S2 with the 10 dB pad comes to nearly the same: +4 dBm
+  needed, -17 dBm at TX/RX.  No TX pad at all is never used.
 - The B210's transmitter starts at minimum gain, and its output is
   uncalibrated: read its level on the SSA **in spectrum mode**, before
   the one change to modulation mode.  Phase 3 item 5 is gated on the
@@ -439,8 +450,9 @@ and addresses stay in `work/`, not in the repository.
 2. Which machine the SDR is on.
 3. The SINAD audio band-pass (TODO.md).
 4. Peak deviation's bandwidth and detector (proposed above).
-5. Which pads are on hand: Setup A needs five 10 dB pads (or a 30 dB
-   and a 20 dB), plus a BNC tee for S2 and a banana-to-BNC adapter for
+5. Which pads are on hand: Setup A needs four 10 dB pads (or a 30 dB
+   and a 10 dB) and the 6 dB pad as a spare, plus SMA adapters for the
+   ZFDC-20-4-S+ at S2 and a banana-to-BNC adapter for
    the 2015.
 6. DCS as well as CTCSS: later.
 7. The repeater: where its RF can be sampled, at what coupling and

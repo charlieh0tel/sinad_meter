@@ -83,33 +83,37 @@
   <!-- S1 to SSA -->
   <path d="M590,300 H530" class="rf" marker-end="url(#a-rf)"/>
   <text x="535" y="290" class="lvl">-16</text>
-  <text x="535" y="322" class="lvltx">-19.5</text>
+  <text x="535" y="322" class="lvltx">-25.5</text>
 
   <!-- S2 -->
   <rect x="590" y="400" width="100" height="60" rx="4" class="part"/>
   <text x="640" y="426" text-anchor="middle" class="title">S2</text>
-  <text x="640" y="446" text-anchor="middle" class="sub">coax tee</text>
+  <text x="640" y="446" text-anchor="middle" class="sub">ZFDC-20-4-S+</text>
+  <text x="646" y="412" class="port">3</text>
+  <text x="603" y="476" class="port">1</text>
+  <text x="682" y="476" class="port">2</text>
 
   <!-- S1 to S2 -->
   <path d="M640,330 V400" class="rf" marker-end="url(#a-rf)"/>
   <text x="650" y="370" class="lvl">-16</text>
-  <text x="690" y="370" class="lvltx">-13.5</text>
+  <text x="690" y="370" class="lvltx">-19.5</text>
 
   <!-- pads -->
   <rect x="500" y="520" width="120" height="48" rx="4" class="pad"/>
   <text x="560" y="542" text-anchor="middle" class="title">30 dB</text>
   <text x="560" y="560" text-anchor="middle" class="sub">3 x 10 dB</text>
   <rect x="700" y="520" width="120" height="48" rx="4" class="pad"/>
-  <text x="760" y="542" text-anchor="middle" class="title">20 dB</text>
-  <text x="760" y="560" text-anchor="middle" class="sub">2 x 10 dB</text>
+  <text x="760" y="542" text-anchor="middle" class="title">10 dB</text>
+  <text x="760" y="560" text-anchor="middle" class="sub">1 x 10 dB</text>
 
   <!-- S2 to 30 dB pad -->
   <path d="M615,460 V490 H560 V520" class="rf" marker-end="url(#a-rf)"/>
-  <text x="440" y="500" class="lvl">-19.5</text>
-  <text x="488" y="500" class="lvltx">-13.5</text>
+  <text x="440" y="500" class="lvl">-16.4</text>
+  <text x="488" y="500" class="lvltx">≈-46</text>
   <!-- 20 dB pad to S2 (TX path, upward) -->
   <path d="M760,520 V490 H665 V460" class="tx" marker-end="url(#a-tx)"/>
-  <text x="772" y="500" class="lvltx">-10 dBm</text>
+  <text x="772" y="500" class="lvltx">0 dBm</text>
+  <text x="830" y="500" class="lvl">-35.5</text>
 
   <!-- B210 -->
   <rect x="440" y="640" width="440" height="90" rx="6" class="box"/>
@@ -121,12 +125,12 @@
 
   <!-- 30 dB pad to RX2 -->
   <path d="M560,568 V640" class="rf" marker-end="url(#a-rf)"/>
-  <text x="440" y="610" class="lvl">-49.5</text>
-  <text x="488" y="610" class="lvltx">-43.5</text>
+  <text x="440" y="610" class="lvl">-46.4</text>
+  <text x="488" y="610" class="lvltx">≈-76</text>
   <!-- TX/RX to 20 dB pad -->
   <path d="M760,640 V568" class="tx" marker-end="url(#a-tx)"/>
   <text x="772" y="610" class="lvltx">+10 dBm</text>
-  <text x="772" y="630" class="lvl">-39.5</text>
+  <text x="772" y="630" class="lvl">-45.5</text>
 
   <!-- 10 MHz reference -->
   <rect x="800" y="290" width="180" height="60" rx="6" class="box"/>
@@ -143,7 +147,7 @@
 
   <!-- legend -->
   <g transform="translate(30,380)">
-    <rect x="0" y="0" width="390" height="200" rx="6" fill="#ffffff" stroke="#cbd5e1"/>
+    <rect x="0" y="0" width="390" height="222" rx="6" fill="#ffffff" stroke="#cbd5e1"/>
     <text x="14" y="24" class="title">Key</text>
     <path d="M14,48 H54" class="audio"/><text x="64" y="52" class="note">audio (modulation)</text>
     <path d="M14,74 H54" class="rf"/><text x="64" y="78" class="note">RF, SMB100A at -10 dBm is the source</text>
@@ -151,7 +155,8 @@
     <path d="M14,126 H54" class="ref"/><text x="64" y="130" class="note">house 10 MHz, to the SDR only</text>
     <text x="14" y="158" class="note"><tspan class="lvl">red</tspan> and <tspan class="lvltx">purple</tspan> numbers: dBm at that point,</text>
     <text x="14" y="176" class="note">for each source.  S1 is resistive (6 dB port to</text>
-    <text x="14" y="194" class="note">port), S2 a tee (3.5 dB): every port reaches all.</text>
+    <text x="14" y="194" class="note">port).  S2 is a 19.5 dB coupler: B210 TX reaches</text>
+    <text x="14" y="212" class="note">its own RX2 only through its directivity (≈-76).</text>
   </g>
 
   <!-- rules -->
@@ -162,6 +167,6 @@
     <text x="14" y="68" class="note">B210 TX starts at minimum gain; read it on</text>
     <text x="14" y="86" class="note">the SSA before going up.  Pads never removed.</text>
     <text x="14" y="106" class="note">SMB100A level limit -5 dBm, read back; with</text>
-    <text x="14" y="126" class="note">none, its +14 dBm is -15.5 dBm at TX/RX.</text>
+    <text x="14" y="126" class="note">none, its +14 dBm is -21.5 dBm at TX/RX.</text>
   </g>
 </svg>
