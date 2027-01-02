@@ -304,6 +304,7 @@ def receiving(
     ssa: siglent_ssa3000x.SiglentSSA3000X,
     frequency_hz: float,
     sdr_args: str,
+    clock_source: str = setup_a.SDR_CLOCK,
 ) -> Generator[sdr.Receiver, None, None]:
     """The SDR receiving the SMB100A, whose RF is on only meanwhile, once
     the SSA has shown that nothing else is at frequency_hz."""
@@ -313,7 +314,7 @@ def receiving(
         level_sweep.GAIN_DB,
     )
     with sdr.Receiver(
-        sdr_args, [sdr.Channel(0, "RX2")], tuning, clock_source=setup_a.SDR_CLOCK
+        sdr_args, [sdr.Channel(0, "RX2")], tuning, clock_source=clock_source
     ) as rx:
         gen.set_frequency(frequency_hz)
         setup_a.set_level(gen, LEVEL_DBM)
