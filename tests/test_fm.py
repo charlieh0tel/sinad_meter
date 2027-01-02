@@ -164,3 +164,32 @@ def test_peaks_between_samples_over_part_periods_read_true(
     assert result.offset_hz == pytest.approx(0.0, abs=0.2)
     assert result.peak_positive_hz == pytest.approx(2e3, rel=1e-3)
     assert result.peak_negative_hz == pytest.approx(2e3, rel=1e-3)
+
+
+def test_signs_of_an_asymmetric_waveform() -> None:
+    # cos x + cos(2x) / 2 peaks at +1.5 and -0.75.
+    for sign in (1, -1):
+        iq = fm_iq([(1000.0, sign * 2000.0), (2000.0, sign * 1000.0)], offset_hz=500.0)
+        result = fm.measure_deviation(iq, SAMPLE_RATE, audio_bandwidth_hz=WIDE_AUDIO_HZ)
+        peaks = (result.peak_positive_hz, result.peak_negative_hz)[::sign]
+        assert peaks == pytest.approx((3000.0, 1500.0), rel=1e-3)
+
+
+def test_block_peaks_show_a_burst_in_its_own_block_only() -> None:
+    iq = fm_iq([(1000.0, 3000.0)])
+    # A phase step at 0.25 s, in the third block of 0.1 s.
+    iq[len(iq) // 2 :] *= np.exp(1j)
+    peaks = fm.measure_block_peaks(
+        iq, SAMPLE_RATE, audio_bandwidth_hz=WIDE_AUDIO_HZ, block_s=0.1
+    )
+    assert len(peaks.positive_hz) == 4
+    assert np.max(peaks.positive_hz) > 4000
+    for side in (peaks.positive_hz, peaks.negative_hz):
+        assert np.median(side) == pytest.approx(3000.0, rel=1e-3)
+
+
+def test_no_whole_block_is_refused() -> None:
+    with pytest.raises(ValueError, match="no block"):
+        fm.measure_block_peaks(
+            fm_iq([]), SAMPLE_RATE, audio_bandwidth_hz=WIDE_AUDIO_HZ, block_s=1.0
+        )
