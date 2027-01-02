@@ -495,7 +495,7 @@ the SMB100A at -10 dBm.
    reads up to +0.8% and +1.2%, and its largest block +4.5%.
 
    Repeated 2027-01-02 with the channel filter: 7.5 kHz audio is +0.10 to
-   +0.35% on the internal clock, as before, and up to +0.61% at 927 MHz on
+   +0.35% on the internal clock, as before, and up to +0.63% at 927 MHz on
    the GPS module, so deviation is read on the internal clock.
 
    Signs are right: a 1 kHz cosine and half as much 2 kHz put the higher
@@ -520,12 +520,13 @@ the SMB100A at -10 dBm.
    its own oscillator.
 
    **Met 2027-01-02 with the SMB100A on a rubidium 10 MHz**, the B210 on
-   its GPS module and the channel filter in place, with and without FM:
+   its GPS module and the channel filter in place, with and without FM,
+   the worst of two runs:
 
    | Carrier | 1 kHz steps, error at most | Three readings within | Back at the start |
    | --- | --- | --- | --- |
-   | 146.52 MHz | 0.004 Hz | 0.018 Hz | 0.007 Hz |
-   | 927 MHz | 0.05 Hz | 0.10 Hz | 0.07 Hz |
+   | 146.52 MHz | 0.013 Hz | 0.018 Hz | 0.009 Hz |
+   | 927 MHz | 0.08 Hz | 0.10 Hz | 0.07 Hz |
 
    On the B210's internal clock the steps are within 0.05 and 0.12 Hz.
    FM on or off moves the offset 0.01 Hz at 146.52 MHz and 0.07 Hz at 927.
@@ -536,9 +537,9 @@ the SMB100A at -10 dBm.
    The SMB100A did lock to it: the carrier moved by 1.23 parts in 10^7 at
    both frequencies, and back.  The rubidium adds no noise: 300 to 3000 Hz
    residual FM is 0.78 to 0.79 Hz rms at 927 MHz and 0.24 to 0.25 at
-   146.52, on either reference.  This run selected the reference by a wrapper
-   outside the repository; now `iq_deviation.py --clock gpsdo
-   --external-reference` does, and `residual_fm.py` takes the option too.
+   146.52, on either reference.  The first run selected the reference by a wrapper
+   outside the repository, the second by `iq_deviation.py --clock gpsdo
+   --external-reference`; `residual_fm.py` takes the option too.
    They stop if the SMB100A reports the reference missing, but it cannot
    report lock: the carrier's shift shows that.  The log over hours has not
    been run.
