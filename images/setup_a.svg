@@ -130,7 +130,7 @@
   <text x="660" y="720" text-anchor="middle" class="sub">never more than -15 dBm into RX2 or TX/RX; levels nominal</text>
   <text x="560" y="658" text-anchor="middle" class="port">A: RX2</text>
   <text x="760" y="658" text-anchor="middle" class="port">B: TX/RX</text>
-  <text x="872" y="690" text-anchor="end" class="port">REF IN</text>
+  <text x="872" y="690" text-anchor="end" class="port">GPS ANT</text>
 
   <!-- 30 dB pad to RX2 -->
   <path d="M560,568 V640" class="rf" marker-end="url(#a-rf)"/>
@@ -141,10 +141,10 @@
   <text x="772" y="610" class="lvltx">+10 dBm</text>
   <text x="772" y="630" class="lvl">-47.5</text>
 
-  <!-- 10 MHz reference -->
+  <!-- GPS antenna, the SDR's reference -->
   <rect x="800" y="290" width="180" height="60" rx="6" class="box"/>
-  <text x="890" y="316" text-anchor="middle" class="title">House 10 MHz</text>
-  <text x="890" y="336" text-anchor="middle" class="sub">GPS disciplined</text>
+  <text x="890" y="316" text-anchor="middle" class="title">GPS antenna</text>
+  <text x="890" y="336" text-anchor="middle" class="sub">for the B210's module</text>
   
   <path d="M930,350 V685 H880" class="ref" marker-end="url(#a-ref)"/>
 
@@ -161,7 +161,7 @@
     <path d="M14,48 H54" class="audio"/><text x="64" y="52" class="note">audio (modulation)</text>
     <path d="M14,74 H54" class="rf"/><text x="64" y="78" class="note">RF, SMB100A at -10 dBm is the source</text>
     <path d="M14,100 H54" class="tx"/><text x="64" y="104" class="note">RF, B210 transmitting at +10 dBm</text>
-    <path d="M14,126 H54" class="ref"/><text x="64" y="130" class="note">house 10 MHz, to the SDR only</text>
+    <path d="M14,126 H54" class="ref"/><text x="64" y="130" class="note">GPS, to the SDR only</text>
     <text x="14" y="158" class="note"><tspan class="lvl">red</tspan> and <tspan class="lvltx">purple</tspan> numbers: dBm at that point,</text>
     <text x="14" y="176" class="note">for each source.  S1 is resistive (6 dB port to</text>
     <text x="14" y="194" class="note">port).  S2 is a 19.5 dB coupler, cabled by role,</text>
