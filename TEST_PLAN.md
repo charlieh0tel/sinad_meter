@@ -320,11 +320,13 @@ To do, each with an exact answer:
 
 ### Peak deviation
 
-To be decided before Phase 2 item 5: the audio bandwidth for peaks
-(proposed 15 kHz wide, 7.5 kHz narrow), and the detector (proposed:
-the peak of each 100 ms block, reporting the largest and the median
-block).  A raw peak under noise grows with the record's length, so
-length invariance is claimed for clean signals only.
+Decided 2027-01-01.  The audio bandwidth for peaks is 15 kHz on wide
+channels and 7.5 kHz on narrow ones.  The detector takes the peak of
+each 100 ms block: the reading is the median block, with the largest
+reported beside it.  Both are stated with every reading.  Noise adds to
+a peak, so the median reads high under noise, and the largest also
+grows with the record's length: length invariance is claimed for clean
+signals only.  Phase 2 item 5 has the figures behind this.
 
 ## Phase 2: Setup A, SSA in spectrum mode
 
@@ -617,7 +619,8 @@ and addresses stay in `work/`, not in the repository.
    fitted.
 2. Which machine the SDR is on: shack, over USB 3.
 3. The SINAD audio band-pass (TODO.md).
-4. Peak deviation's bandwidth and detector (proposed above).
+4. Peak deviation's bandwidth and detector: decided (see "Peak
+   deviation").
 5. Pads on hand: 1 to 10 dB.  Setup A needs 30 dB for the RX pad (any
    stack), 6 dB for the TX pad and 6 dB on the SMB100A's side (5 to
    7 dB works there), plus adapters from the ZFDC-20-4-S+'s SMA to the
