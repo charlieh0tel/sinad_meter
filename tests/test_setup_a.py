@@ -2,6 +2,7 @@ from collections.abc import Iterator
 from types import SimpleNamespace
 
 import pytest
+from ee_instruments.reference_oscillator import NoExternalReference, Reference
 
 import setup_a
 
@@ -14,6 +15,10 @@ class FakeGenerator:
         self.hz, self.dbm, self.limit = 927.5e6, -20.0, 14.0
         self.limit_sticks = True
         self.writes = 0
+        # As an interrupted run could leave it.
+        self.source = Reference.EXTERNAL
+        # How many checks of the external reference pass before one fails.
+        self.good_checks = 100
 
     def __enter__(self) -> "FakeGenerator":
         return self
@@ -48,6 +53,22 @@ class FakeGenerator:
         if self.limit_sticks:
             self.limit = float(command.split()[1])
 
+    def reference(self) -> Reference:
+        return self.source
+
+    def set_reference(
+        self, reference: Reference, *, frequency_hz: float | None = None
+    ) -> None:
+        self.source = reference
+        if reference is Reference.EXTERNAL:
+            assert frequency_hz == setup_a.REFERENCE_HZ
+            self.check_reference()
+
+    def check_reference(self) -> None:
+        self.good_checks -= 1
+        if self.good_checks < 0:
+            raise NoExternalReference("no valid external reference", [])
+
     def query(self, command: str) -> str:
         return str(self.limit)
 
@@ -62,6 +83,7 @@ def fake(monkeypatch: pytest.MonkeyPatch) -> Iterator[FakeGenerator]:
     monkeypatch.setattr(
         "setup_a.rs_smb100a.RhodeSchwarzSMB100A.at", lambda resource: gen
     )
+    monkeypatch.setattr("setup_a.REFERENCE_SETTLE_S", 0.0)
     yield gen
 
 
@@ -100,3 +122,27 @@ def test_a_level_over_the_limit_is_refused(fake: FakeGenerator) -> None:
         pytest.raises(setup_a.BenchError, match="over the limit"),
     ):
         setup_a.set_level(gen, -4.0)
+
+
+def test_the_reference_is_internal_unless_asked(fake: FakeGenerator) -> None:
+    with setup_a.generator() as gen:
+        assert gen.reference() is Reference.INTERNAL
+
+
+def test_an_external_reference_is_used_and_then_left(fake: FakeGenerator) -> None:
+    with setup_a.generator(external_reference=True) as gen:
+        assert gen.reference() is Reference.EXTERNAL
+    assert fake.source is Reference.INTERNAL
+
+
+@pytest.mark.parametrize("good_checks", [0, 1, 2])
+def test_an_external_reference_missing_at_any_check_stops_the_run(
+    fake: FakeGenerator, good_checks: int
+) -> None:
+    fake.good_checks = good_checks
+    with (
+        pytest.raises(NoExternalReference),
+        setup_a.generator(external_reference=True) as gen,
+    ):
+        gen.set_output(True)
+    assert (fake.on, fake.source, fake.limit) == (False, Reference.INTERNAL, 14.0)
