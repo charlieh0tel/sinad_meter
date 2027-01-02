@@ -334,15 +334,28 @@ small ones, scrubbed, as regression fixtures; large ones in `work/`.
 Each capture records the sample rate, center frequency, gain and
 driver, as read back, and the source's settings.
 
-At 100, 146.52 and 927 MHz unless stated:
+At 146.52 and 927 MHz unless stated.  Never at a multiple of 10 MHz:
+harmonics of the house reference reach the SDR there (found at 90 to
+150 MHz), within a fraction of a hertz of their nominal frequency.  The
+one at 100 MHz comes and goes, and at its strongest is only 41 dB below
+the SMB100A at -10 dBm.
+
 
 1. **SDR operating point.**  AGC off, gain fixed and stated; the
    actual sample rate and the actual RF and DSP tuning read back and
    used; DC offset and I/Q balance tracking recorded on or off; REF
    locked.  Level swept from -80 dBm to -47.4 dBm (the most the level
-   limit allows at RX2), then the gain raised until the ADC clips,
-   which shows the clip detector works and gives the window between
-   noise and clipping that later runs stay in.
+   limit allows at RX2), then the gain raised until the SDR overloads,
+   which shows the overload detector works and gives the window between
+   noise and overload that later runs stay in.
+
+   Done 2027-01-01 (`level_sweep.py`), RX2 at 1 MS/s, DC offset
+   tracking on, I/Q balance tracking off.  **Later runs: gain 50 dB, the
+   SMB100A at -10 dBm, and no I or Q sample over 0.6 of full scale.**
+   There the peak is 0.36 at 146.52 MHz and 0.20 at 927 MHz, and the
+   carrier is 71 and 66 dB over the noise in 16 kHz, measured 30 to
+   150 kHz away.  Overload begins before full scale: at 927 MHz the
+   noise rose 13 dB at a peak of 0.80.
 2. **Residual FM.**  Unmodulated carrier: the residual in each audio
    band, and the best SINAD it allows at 1.5, 2.5, 3 and 5 kHz.  This
    floor belongs to the SMB100A and the SDR together, on independent
@@ -393,12 +406,12 @@ for the arb's peak scaling), PL or noise on channel 2, summed by
 `SOUR1:COMB:FEED CH2`.  The second tone is a harmonic, 2 or 3 kHz, so
 the 2015 applies.
 
-1. **SINAD at 100 MHz.**  Two tones from 6.99 to 30.46 dB, and noise to
+1. **SINAD at 146.52 MHz.**  Two tones from 6.99 to 30.46 dB, and noise to
    1.5 and 3 kHz, with the audio bands matched across instruments first.
    Against the set ratio, corrected for the floor: 0.1 dB.  Against the
    2015 and the SSA: as the references table allows.
-2. **At 146.52 MHz** (3 and 5 kHz deviation) and **927 MHz** (1.5 and
-   2.5 kHz).  Compare with the ee-instruments figures, set 20.04 dB:
+2. **By deviation:** 146.52 MHz at 3 and 5 kHz, and 927 MHz at 1.5 and
+   2.5 kHz.  Compare with the ee-instruments figures, set 20.04 dB:
    146.52 MHz with PL 100.0 Hz, 2015 20.01, SSA 20.03; 927 MHz with PL
    250.3 Hz, SSA 20.04.
 3. **PL** on channel 2 at 67.0, 100.0 and 250.3 Hz: SINAD the same on
@@ -481,5 +494,7 @@ and addresses stay in `work/`, not in the repository.
    bench's coax and a banana-to-BNC adapter for the 2015.  How many of
    each value, to be confirmed.
 6. DCS as well as CTCSS: later.
-7. The repeater: where its RF can be sampled, at what coupling and
+7. How harmonics of the house 10 MHz reach the SDR (Phase 2): avoided
+   by frequency for now.
+8. The repeater: where its RF can be sampled, at what coupling and
    power, and whether its receiver is tested too.
