@@ -27,13 +27,16 @@ The first is a USRP B210.
 
 ## Frequency reference
 
-The SDR is always on a GPS-disciplined 10 MHz: the house standard on
-the bench, a portable one in the field, or the B210's own GPSDO
-(fitted, but it needs rejumpering).  A transmitter under test never
-shares that reference: a repeater's oscillator is free running, and a
+Carrier offset is measured with the SDR on a GPS-disciplined 10 MHz:
+the B210's own GPS module, fitted since 2027-01-01, on the bench and in
+the field.  SINAD and deviation are measured on the SDR's internal
+clock, which adds less noise (Phase 2 item 2) and is accurate enough
+for both.  With the module fitted nothing goes to REF IN: Ettus does
+not support an external reference then.  A transmitter under test never
+shares the SDR's reference: a repeater's oscillator is free running, and a
 mobile or handheld has whatever crystal it was built with.  So the
 offset reported is the transmitter's own, against GPS, and no better
-than the SDR's reference [check the house standard's stability].
+than the SDR's reference.
 
 On the bench the SMB100A stands in for a transmitter, so it always
 runs on its internal reference and is never cabled to the house
@@ -216,20 +219,18 @@ Proposed, to be confirmed against the actual parts before cabling:
   covers the combined signal]).  The 2015's front input is banana
   jacks: use a BNC adapter, and keep the 2015 connected whenever
   external FM is nulled, since its loading is part of the drive.
-- The house 10 MHz goes to the B210's REF IN only.  The SMB100A's REF
-  IN and REF OUT are left empty, so it runs on its own oscillator.
-  Measure the house distribution's level into 50 ohm on a scope before
-  connecting: the B210's REF IN takes at most +15 dBm (3.6 Vpp).
-  Confirm the B210's lock by its `ref_locked` sensor, not the
-  setting.  The SSA's reference is not
-  connected, so its frequency readings run free.
+- The B210's GPS module has its antenna, and its REF IN is left empty.
+  So are the SMB100A's REF IN and REF OUT: it runs on its own
+  oscillator.  `ref_locked` says that the B210 is locked to the module,
+  and `gps_locked` that the module is locked to GPS: offset needs both.
+  The SSA's reference is not connected, so its frequency readings run
+  free.
 - The B210's USB ground joins the bench's grounds: look for residual FM
   at 60 and 120 Hz.  A 300 Hz high-pass hides it in SINAD, but not in
   peak deviation.
 
-What still needs recabling: radios (Setup C), a repeater (Setup D), a
-second SDR (Setup B, one cable), and the B210's GPSDO (a jumper, for
-one comparison).  An HP
+What still needs recabling: radios (Setup C), a repeater (Setup D) and a
+second SDR (Setup B, one cable).  An HP
 8662A or 8663A in place of the SMB100A would also change the audio
 side: their FM inputs are about 1000 and 600 ohm, so the 33512B's
 50 ohm output loses 5% and 8% of its voltage there.
@@ -249,8 +250,8 @@ from the 33512B through an attenuator.
 
 ### Setup D: a repeater
 
-In the field, at the repeater: the portable GPS-disciplined 10 MHz to
-the B210's REF IN, and the repeater's transmitter through a sampling
+In the field, at the repeater: the B210's GPS module with its antenna in
+the open, and the repeater's transmitter through a sampling
 port or a directional coupler, then attenuators rated for continuous
 full power, to about -50 dBm at RX2.  The levels are written down and
 the user says yes before anything is connected.
@@ -274,7 +275,6 @@ numbers out of the repository.
    signal generator base class.  Move the pin past it once merged.
 4. Decide the SINAD audio band-pass (TODO.md): it blocks Phase 1 items
    4 and 6.
-5. The house 10 MHz distribution's level, for the B210's REF IN.
 
 ## Phase 1: synthetic I/Q (in CI)
 
@@ -390,9 +390,19 @@ the SMB100A at -10 dBm.
    | Internal | 0.84 Hz rms | None of these | No steps | 18 Hz, none over 27 Hz |
 
    The steps are the B210's: the SSA, reading the same carrier, saw
-   none.  At 146.52 MHz they are 1.2 Hz, the same 8 parts in 10^9.  Not
-   known: whether the house 10 MHz brings them, as it reaches the B210,
-   or the B210's lock to it does.
+   none.  At 146.52 MHz they are 1.2 Hz, the same 8 parts in 10^9.
+
+   Two more references in its place, the same evening:
+
+   | B210's clock | 300 to 3000 Hz | Steps | Lines |
+   | --- | --- | --- | --- |
+   | A second house 10 MHz | 12.0 to 13.2 Hz rms, steady | None in 60 s | 60, 180, 300 Hz |
+   | GPS module, locked to GPS | 2.0 to 2.3 Hz rms | None in 50 s | 2 and 4 kHz, 0.7 and 0.3 Hz rms |
+
+   So the house feeds, as they reached the B210, brought most of the
+   noise and all of the steps, not the B210's lock.  Their level was not
+   measured, so this does not say that the standards are at fault.
+   **Later runs: the internal clock, and the GPS module for offset.**
 3. **SMB100A internal FM, nulled.**  First, with the SMB100A's RF off
    and the B210 open as it will run, its TX stream stopped, read the
    SSA at the carrier: the B210's TX LO leakage must be at least 20 dB
@@ -492,10 +502,19 @@ the SMB100A at -10 dBm.
    steps (item 2).  The SMB100A itself wanders several Hz in a minute at
    927 MHz, as the SSA also saw, so 0.1 Hz cannot be shown with it on
    its own oscillator.  The log over hours has not been run.
-7. **GPSDO.**  One session with the B210 rejumpered to its GPSDO: the
-   SMB100A's offset read through it, from a cold start until it
-   settles, against the same reading on the house 10 MHz just before, to show how soon the B210 can be trusted in the field
-   without the portable 10 MHz.
+7. **GPSDO.**  The SMB100A's offset read through the B210's GPS
+   module, from a cold start until it settles, to show how soon the
+   B210 can be trusted in the field.
+
+   Run 2027-01-01.  The module had no fix at 23:22 and was locked at
+   23:24; when it was powered was not noted, so the time from cold is
+   still to be measured.  Over the next
+   8 minutes the offset at 927 MHz stayed within 15 Hz, 1.6 parts in
+   10^8, the first reading aside, the SMB100A's own drift included.
+   The module was still steering its oscillator at the end, by its
+   status.  The same carrier read -82 to -98 Hz on the two house
+   standards and -88 to -103 on the module, so all three agree to about
+   2 parts in 10^8.
 8. **Invariance.**  Channel filter full width 30 to 100 kHz; tuning
    offset from (width/2 + 20 kHz) to 200 kHz; two sample rates; level
    across the window from item 1; capture length.
@@ -558,7 +577,7 @@ time since key-up is reported with every offset.
 
 A repeater transmits for long periods, at full power, with a
 free-running, high-quality oscillator, and is measured where it is,
-with the portable 10 MHz (or the B210's GPSDO).  Its RF comes from a
+with the B210's GPS module.  Its RF comes from a
 sampling port or a directional coupler, so the coupling, the
 attenuation and its continuous rating are worked out and the user says
 yes before anything is connected.  Measured: offset logged over hours,
@@ -594,8 +613,9 @@ and addresses stay in `work/`, not in the repository.
 
 ## Open questions
 
-1. The house 10 MHz distribution: how many outputs, at what level.
-2. Which machine the SDR is on.
+1. The house 10 MHz: not used by the SDR since its GPS module was
+   fitted.
+2. Which machine the SDR is on: shack, over USB 3.
 3. The SINAD audio band-pass (TODO.md).
 4. Peak deviation's bandwidth and detector (proposed above).
 5. Pads on hand: 1 to 10 dB.  Setup A needs 30 dB for the RX pad (any
@@ -605,8 +625,7 @@ and addresses stay in `work/`, not in the repository.
    each value, to be confirmed.
 6. DCS as well as CTCSS: later.
 7. How harmonics of the house 10 MHz reach the SDR (Phase 2): avoided
-   by frequency for now.  And why the B210 steps, buzzes at 36.3 Hz and
-   bursts when locked to it (Phase 2 item 2).  Next: its level at REF
-   IN, never measured, and another 10 MHz there in its place.
+   by frequency for now.  With the house 10 MHz off the B210, to be
+   checked again.
 8. The repeater: where its RF can be sampled, at what coupling and
    power, and whether its receiver is tested too.
