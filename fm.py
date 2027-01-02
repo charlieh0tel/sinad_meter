@@ -118,6 +118,22 @@ class Deviation:
     audio_bandwidth_hz: float
 
 
+def _audio(
+    iq: npt.NDArray[np.complexfloating], sample_rate: float, audio_bandwidth_hz: float
+) -> tuple[float, npt.NDArray[np.float64]]:
+    """The carrier's offset, and the frequency about it, low-passed."""
+    frequency = discriminate(iq, sample_rate)
+    offset = float(np.average(frequency, weights=np.hanning(len(frequency))))
+    taps = _lowpass_taps(sample_rate, audio_bandwidth_hz)
+    if len(frequency) < len(taps):
+        raise ValueError(
+            f"{len(iq)} samples is too short for the {len(taps)}-tap audio"
+            f" low-pass at {sample_rate} Hz"
+        )
+    audio = scipy.signal.oaconvolve(frequency - offset, taps, mode="valid")
+    return offset, audio
+
+
 def measure_deviation(
     iq: npt.NDArray[np.complexfloating],
     sample_rate: float,
@@ -142,20 +158,48 @@ def measure_deviation(
     Raises ValueError if the audio bandwidth is more than a sixteenth of
     the sample rate, or the record is too short for the filter.
     """
-    frequency = discriminate(iq, sample_rate)
-    offset = float(np.average(frequency, weights=np.hanning(len(frequency))))
-    taps = _lowpass_taps(sample_rate, audio_bandwidth_hz)
-    if len(frequency) < len(taps):
-        raise ValueError(
-            f"{len(iq)} samples is too short for the {len(taps)}-tap audio"
-            f" low-pass at {sample_rate} Hz"
-        )
-    audio = scipy.signal.oaconvolve(frequency - offset, taps, mode="valid")
+    offset, audio = _audio(iq, sample_rate, audio_bandwidth_hz)
     return Deviation(
         offset_hz=offset,
         peak_positive_hz=_peak(audio),
         peak_negative_hz=_peak(-audio),
         audio_bandwidth_hz=audio_bandwidth_hz,
+    )
+
+
+@dataclass(frozen=True)
+class BlockPeaks:
+    """Peak deviation, each block's measured from the record's offset."""
+
+    positive_hz: npt.NDArray[np.float64]
+    negative_hz: npt.NDArray[np.float64]
+
+
+def measure_block_peaks(
+    iq: npt.NDArray[np.complexfloating],
+    sample_rate: float,
+    *,
+    audio_bandwidth_hz: float,
+    block_s: float,
+) -> BlockPeaks:
+    """
+    Measures peak deviation in consecutive blocks, as measure_deviation()
+    does over the whole record.  The largest block is a peak hold; the
+    median does not grow with the record's length under noise.  What is
+    left over at the end, short of a block, is not used.
+
+    Raises ValueError as measure_deviation() does, and if the record holds
+    no whole block.
+    """
+    _, audio = _audio(iq, sample_rate, audio_bandwidth_hz)
+    size = round(block_s * sample_rate)
+    count = len(audio) // size
+    if count == 0:
+        raise ValueError(f"{len(iq)} samples hold no block of {block_s} s")
+    blocks = audio[: count * size].reshape(count, size)
+    return BlockPeaks(
+        positive_hz=np.array([_peak(block) for block in blocks]),
+        negative_hz=np.array([_peak(-block) for block in blocks]),
     )
 
 
