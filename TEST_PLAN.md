@@ -362,6 +362,24 @@ the SMB100A at -10 dBm.
    references.  Look for lines at 60 and 120 Hz from the USB ground.
    Later SINAD targets hold only 16.4 dB or more above it.  Fix the SMB100A's FM
    mode (normal or low noise [check]) now and record it.
+
+   Done 2027-01-01 (`residual_fm.py`), two runs of 6 s captures, FM off
+   and FM on at zero deviation in both modes.  The worst reading of
+   each, 300 to 3000 Hz, de-emphasis off:
+
+   | Carrier | Residual | SINAD limit at 1.5 / 2.5 / 3 / 5 kHz | Highest SINAD target |
+   | --- | --- | --- | --- |
+   | 146.52 MHz | 1.3 Hz rms | 58 / 63 / 64 / 69 dB | 42 / 46 / 48 / 52 dB |
+   | 927 MHz | 8.0 Hz rms | 42 / 47 / 48 / 53 dB | 26 / 30 / 32 / 36 dB |
+
+   It varied by about 25% between captures, more than any difference
+   between the modes, so **the mode is normal**, the preset.  There is
+   no line at 60 or 120 Hz.  There are lines at multiples of 36.3 Hz,
+   steady to 1%, the largest 0.23 Hz rms at 146.52 MHz and 1.44 at 927:
+   they grow with the carrier, as does the whole residual, so they come
+   from a reference or a synthesizer, in the SMB100A or the SDR.  Most
+   are under 300 Hz.  Not measured: the noise that external FM adds at a
+   set deviation, so check the residual again there.
 3. **SMB100A internal FM, nulled.**  First, with the SMB100A's RF off
    and the B210 open as it will run, its TX stream stopped, read the
    SSA at the carrier: the B210's TX LO leakage must be at least 20 dB
