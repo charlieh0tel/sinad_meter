@@ -29,6 +29,9 @@ GRID_OVERSAMPLING = 8
 # tone at a sixteenth of the rate has 16 samples a period, and its peak
 # is found between them to 0.06 % (at a tenth, 0.35 %).
 MAX_BANDWIDTH_FRACTION = 1 / 16
+# Land mobile de-emphasis, and the tone its gain is stated relative to.
+DEEMPHASIS_S = 750e-6
+REFERENCE_TONE_HZ = 1000.0
 
 
 def discriminate(
@@ -154,3 +157,62 @@ def measure_deviation(
         peak_negative_hz=_peak(-audio),
         audio_bandwidth_hz=audio_bandwidth_hz,
     )
+
+
+@dataclass(frozen=True)
+class AudioSpectrum:
+    """The power spectral density of an FM signal's instantaneous
+    frequency, in Hz^2 per Hz, free of the discriminator's droop."""
+
+    frequencies_hz: npt.NDArray[np.float64]
+    density: npt.NDArray[np.float64]
+
+    def rms_hz(self, low_hz: float, high_hz: float, *, deemphasis: bool) -> float:
+        """The RMS deviation from low_hz to high_hz.  With de-emphasis it
+        is relative to REFERENCE_TONE_HZ, which passes unchanged."""
+        f = self.frequencies_hz
+        band = (f >= low_hz) & (f <= high_hz)
+        density = self.density[band]
+        if deemphasis:
+            density = density * deemphasis_power(f[band])
+        return math.sqrt(float(np.sum(density)) * float(f[1] - f[0]))
+
+
+def deemphasis_power(
+    frequency_hz: npt.NDArray[np.float64],
+) -> npt.NDArray[np.float64]:
+    """The de-emphasis filter's power gain, 1 at REFERENCE_TONE_HZ."""
+    corner = 2 * np.pi * DEEMPHASIS_S
+    gain: npt.NDArray[np.float64] = (1 + (corner * REFERENCE_TONE_HZ) ** 2) / (
+        1 + (corner * frequency_hz) ** 2
+    )
+    return gain
+
+
+def measure_audio_spectrum(
+    iq: npt.NDArray[np.complexfloating], sample_rate: float, *, resolution_hz: float
+) -> AudioSpectrum:
+    """
+    Measures the spectrum of a signal's instantaneous frequency.
+
+    Averaged over Hann windows of 1 / resolution_hz seconds, half
+    overlapped, each less its mean, so the carrier's offset and slow drift
+    are left out.  Good from about three times resolution_hz up.
+
+    The signal is not filtered first, so its noise over the whole of
+    sample_rate must be well under the carrier, or clicks add to it.
+
+    Raises ValueError if the record is shorter than one window.
+    """
+    frequency = discriminate(iq, sample_rate)
+    window = round(sample_rate / resolution_hz)
+    if len(frequency) < window:
+        raise ValueError(f"{len(iq)} samples is shorter than a {window}-sample window")
+    frequencies, density = scipy.signal.welch(frequency, sample_rate, nperseg=window)
+    return AudioSpectrum(frequencies, density / np.sinc(frequencies / sample_rate) ** 2)
+
+
+def sinad_limit_db(deviation_hz: float, residual_rms_hz: float) -> float:
+    """The SINAD, (S+N+D)/(N+D), that a residual allows a clean tone of
+    the given peak deviation."""
+    return 10 * math.log10(1 + deviation_hz**2 / 2 / residual_rms_hz**2)
