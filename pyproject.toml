@@ -60,5 +60,5 @@ implicit_reexport = true
 
 # Neither ships type information.
 [[tool.mypy.overrides]]
-module = ["pydwf", "pydwf.*", "sounddevice"]
+module = ["pydwf", "pydwf.*", "sounddevice", "SoapySDR"]
 ignore_missing_imports = true
