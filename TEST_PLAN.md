@@ -536,9 +536,12 @@ the SMB100A at -10 dBm.
    The SMB100A did lock to it: the carrier moved by 1.23 parts in 10^7 at
    both frequencies, and back.  The rubidium adds no noise: 300 to 3000 Hz
    residual FM is 0.78 to 0.79 Hz rms at 927 MHz and 0.24 to 0.25 at
-   146.52, on either reference.  The scripts cannot select the reference
-   yet, so this used a wrapper outside the repository: it waits for the
-   driver to check the lock.  The log over hours has not been run.
+   146.52, on either reference.  This run selected the reference by a wrapper
+   outside the repository; now `iq_deviation.py --clock gpsdo
+   --external-reference` does, and `residual_fm.py` takes the option too.
+   They stop if the SMB100A reports the reference missing, but it cannot
+   report lock: the carrier's shift shows that.  The log over hours has not
+   been run.
 7. **GPSDO.**  The SMB100A's offset read through the B210's GPS
    module, from a cold start until it settles, to show how soon the
    B210 can be trusted in the field.

@@ -101,9 +101,9 @@ def set_modulator(gen: rs_smb100a.RhodeSchwarzSMB100A, setup: Setup) -> None:
     gen.set_fm(rate_hz=fm.REFERENCE_TONE_HZ, deviation_hz=0.0)
 
 
-def run(sdr_args: str) -> None:
+def run(sdr_args: str, *, external_reference: bool) -> None:
     offset_hz = level_sweep.TUNING_OFFSET_HZ
-    with setup_a.generator() as gen:
+    with setup_a.generator(external_reference=external_reference) as gen:
         found_mode = gen.query(f"{FM_MODE}?")
         try:
             for frequency_hz in level_sweep.FREQUENCIES_HZ:
@@ -140,7 +140,9 @@ def main() -> int:
         description="Measure the residual FM of the SMB100A and the SDR."
     )
     parser.add_argument("--sdr", default=setup_a.SDR_ARGS, help="SoapySDR device args")
-    run(parser.parse_args().sdr)
+    setup_a.add_reference_option(parser)
+    args = parser.parse_args()
+    run(args.sdr, external_reference=args.external_reference)
     return 0
 
 

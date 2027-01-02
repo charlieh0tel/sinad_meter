@@ -103,9 +103,9 @@ def measure_offsets(
     gen.set_frequency(frequency_hz)
 
 
-def run(sdr_args: str, clock_source: str) -> None:
+def run(sdr_args: str, clock_source: str, *, external_reference: bool) -> None:
     with (
-        setup_a.generator() as gen,
+        setup_a.generator(external_reference=external_reference) as gen,
         bessel_null.analyzer() as ssa,
         external_fm.drive() as output,
     ):
@@ -150,8 +150,9 @@ def main() -> int:
         choices=(setup_a.SDR_CLOCK, setup_a.SDR_GPS_CLOCK),
         help="the SDR's reference: the GPS module's for offset",
     )
+    setup_a.add_reference_option(parser)
     args = parser.parse_args()
-    run(args.sdr, args.clock)
+    run(args.sdr, args.clock, external_reference=args.external_reference)
     return 0
 
 
