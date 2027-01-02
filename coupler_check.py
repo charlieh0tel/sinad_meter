@@ -17,16 +17,13 @@ from enum import StrEnum
 
 import numpy as np
 import numpy.typing as npt
-from ee_instruments import config, rs_smb100a
 
 import sdr
+import setup_a
 
 # The source's level for the check, in dBm: safe into either port even
 # with the coupler backwards (-58.4 dBm at TX/RX).
 LEVEL_DBM = -40.0
-# The SMB100A's level limit for the session, and its default, restored.
-LIMIT_DBM = -5.0
-DEFAULT_LIMIT_DBM = 14.0
 # Not a multiple of 10 MHz: harmonics of the house reference reach the SDR
 # there, and come and go.
 FREQUENCY_HZ = 146.52e6
@@ -115,78 +112,19 @@ def measure(iq: npt.NDArray[np.complexfloating]) -> float:
 
 
 def run(sdr_args: str) -> int:
-    resource = config.Config.load().optional_string("rs_smb100a", "resource")
-    if resource is None:
-        print("coupler_check: no [rs_smb100a] resource in the config", file=sys.stderr)
-        return 2
     channels = [sdr.Channel(0, "RX2"), sdr.Channel(1, "TX/RX")]
     tuning = sdr.Tuning(FREQUENCY_HZ - TUNING_OFFSET_HZ, SAMPLE_RATE, GAIN_DB)
     with (
-        rs_smb100a.RhodeSchwarzSMB100A.at(resource) as gen,
-        sdr.Receiver(sdr_args, channels, tuning, clock_source="external") as rx,
+        sdr.Receiver(sdr_args, channels, tuning, clock_source=setup_a.SDR_CLOCK) as rx,
+        setup_a.generator() as gen,
     ):
-        found_hz, found_dbm = gen.frequency_hz(), gen.power_dBm()
-        found_output = gen.output()
-        print(
-            "SMB100A as found:",
-            gen.identity(),
-            "f",
-            found_hz,
-            "p",
-            found_dbm,
-            "out",
-            found_output,
-            "limit",
-            gen.query(":SOUR:POW:LIM:AMPL?"),
-            "errors",
-            gen.errors(),
-        )
-        if found_output:
-            print(
-                "coupler_check: the SMB100A's RF is on: in use? stop", file=sys.stderr
-            )
-            return 2
         print("B210 ref_locked:", rx.sensor("ref_locked"))
         print("B210 actual:", rx.actual())
-        try:
-            gen.preset()
-            gen.set_output(False)
-            gen.set(f":SOUR:POW:LIM:AMPL {LIMIT_DBM}")
-            limit = float(gen.query(":SOUR:POW:LIM:AMPL?"))
-            if limit != LIMIT_DBM:
-                print(
-                    f"coupler_check: level limit reads {limit}: stop", file=sys.stderr
-                )
-                return 2
-            gen.set_frequency(FREQUENCY_HZ)
-            gen.set_power(LEVEL_DBM)
-            if (errors := gen.errors()) or gen.power_dBm() != LEVEL_DBM:
-                print(f"coupler_check: level not set ({errors}): stop", file=sys.stderr)
-                return 2
-            off = rx.capture(SAMPLES)
-            gen.set_output(True)
-            try:
-                on = rx.capture(SAMPLES)
-            finally:
-                gen.set_output(False)
-            if errors := gen.errors():
-                print(f"coupler_check: SMB100A errors {errors}: stop", file=sys.stderr)
-                return 2
-        finally:
-            gen.set_output(False)
-            gen.set(f":SOUR:POW:LIM:AMPL {DEFAULT_LIMIT_DBM}")
-            gen.set_frequency(found_hz)
-            gen.set_power(found_dbm)
-            print(
-                "SMB100A left: f",
-                gen.frequency_hz(),
-                "p",
-                gen.power_dBm(),
-                "out",
-                gen.output(),
-                "limit",
-                gen.query(":SOUR:POW:LIM:AMPL?"),
-            )
+        gen.set_frequency(FREQUENCY_HZ)
+        setup_a.set_level(gen, LEVEL_DBM)
+        off = rx.capture(SAMPLES)
+        gen.set_output(True)
+        on = rx.capture(SAMPLES)
     rx2, txrx = (
         Reading(measure(a), measure(b), float(np.max(np.abs(a))))
         for a, b in zip(on, off, strict=True)
@@ -210,9 +148,7 @@ def main() -> int:
     parser = argparse.ArgumentParser(
         description="Check Setup A's coupler direction at -40 dBm."
     )
-    parser.add_argument(
-        "--sdr", default="driver=uhd,type=b200", help="SoapySDR device args"
-    )
+    parser.add_argument("--sdr", default=setup_a.SDR_ARGS, help="SoapySDR device args")
     return run(parser.parse_args().sdr)
 
 
