@@ -380,6 +380,19 @@ the SMB100A at -10 dBm.
    from a reference or a synthesizer, in the SMB100A or the SDR.  Most
    are under 300 Hz.  Not measured: the noise that external FM adds at a
    set deviation, so check the residual again there.
+
+   **Most of this is the B210's reference.**  Found later the same day,
+   at 927 MHz without FM, by switching the B210's clock in software:
+
+   | B210's clock | 300 to 3000 Hz | Lines | Offset | 10 ms peaks in 15 kHz |
+   | --- | --- | --- | --- | --- |
+   | House 10 MHz | 7.4 and 8.2 Hz rms | 36.3 Hz and multiples | Steps of 7.8 Hz | 23 Hz, 1 in 8 over twice that |
+   | Internal | 0.84 Hz rms | None of these | No steps | 18 Hz, none over 27 Hz |
+
+   The steps are the B210's: the SSA, reading the same carrier, saw
+   none.  At 146.52 MHz they are 1.2 Hz, the same 8 parts in 10^9.  Not
+   known: whether the house 10 MHz brings them, as it reaches the B210,
+   or the B210's lock to it does.
 3. **SMB100A internal FM, nulled.**  First, with the SMB100A's RF off
    and the B210 open as it will run, its TX stream stopped, read the
    SSA at the carrier: the B210's TX LO leakage must be at least 20 dB
@@ -443,12 +456,42 @@ the SMB100A at -10 dBm.
    null, then the asymmetric waveform of Phase 1 item 2 on the bench.
    The direction from a known carrier step: the SMB100A at +1 kHz reads
    +1 kHz.
+
+   Run 2027-01-01 (`iq_deviation.py`), B210 on its internal clock, the
+   median of the peaks of 100 ms blocks against the SMB100A's internal
+   FM setting, the worse side:
+
+   | Carrier | Deviation | 7.5 kHz audio | 15 kHz audio |
+   | --- | --- | --- | --- |
+   | 146.52 MHz | 3 kHz | +0.10% | +0.25% |
+   | 146.52 MHz | 5 kHz | +0.14% | +0.24% |
+   | 927 MHz | 1.5 kHz | +0.34% | +0.97% |
+   | 927 MHz | 2.5 kHz | +0.22% | +0.54% |
+
+   So 7.5 kHz passes everywhere, and 15 kHz at 146.52 MHz only: the
+   rest is noise, which adds to a peak.  On the house 10 MHz 927 MHz
+   reads up to +0.8% and +1.2%, and its largest block +4.5%.
+
+   Signs are right: a 1 kHz cosine and half as much 2 kHz put the higher
+   peak on the positive side, and on the negative with the 33512B's
+   output inverted.  The higher peak is within 0.6% of that set.  The
+   lower reads 2.3 to 4.3% high.  Most of that is in the waveform: its
+   2 kHz arrives 2.6 degrees from where it was set, by the I/Q, which
+   raises that peak by 2.3%.  Where the phase shifts, in the 33512B or
+   the SMB100A, is not known.
 6. **Offset.**  The SMB100A stepped +/-1 kHz reads +/-1 kHz within
    0.1 Hz of its own starting offset, with whole periods of the tone or
    the Hann mean.  Repeated readings agree within 0.1 Hz, with and
    without modulation, and a log over several hours shows drift is
    tracked.  The absolute offset is recorded but checked against the
    house standard only, until Phase 7.
+
+   Run 2027-01-01, but **not met**.  The direction is right, and at
+   146.52 MHz steps of 1 kHz read within 0.34 Hz; at 927 MHz within 2.7
+   Hz on the B210's internal clock and 7 Hz on the house 10 MHz, by its
+   steps (item 2).  The SMB100A itself wanders several Hz in a minute at
+   927 MHz, as the SSA also saw, so 0.1 Hz cannot be shown with it on
+   its own oscillator.  The log over hours has not been run.
 7. **GPSDO.**  One session with the B210 rejumpered to its GPSDO: the
    SMB100A's offset read through it, from a cold start until it
    settles, against the same reading on the house 10 MHz just before, to show how soon the B210 can be trusted in the field
@@ -562,6 +605,8 @@ and addresses stay in `work/`, not in the repository.
    each value, to be confirmed.
 6. DCS as well as CTCSS: later.
 7. How harmonics of the house 10 MHz reach the SDR (Phase 2): avoided
-   by frequency for now.
+   by frequency for now.  And why the B210 steps, buzzes at 36.3 Hz and
+   bursts when locked to it (Phase 2 item 2).  Next: its level at REF
+   IN, never measured, and another 10 MHz there in its place.
 8. The repeater: where its RF can be sampled, at what coupling and
    power, and whether its receiver is tested too.
