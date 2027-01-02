@@ -151,20 +151,19 @@ def line_index(
     steps = fm.discriminate(iq, sample_rate)
     carrier_hz = float(np.average(steps, weights=np.hanning(len(steps))))
     window = np.hanning(len(iq))
-    seconds = np.arange(len(iq)) / sample_rate
+    radians = 2 * np.pi * np.arange(len(iq)) / sample_rate
+    at_dc = iq * window * np.exp(-1j * carrier_hz * radians)
+    # Each line is brought to DC from the one before: one exponential for
+    # all of them, where one each takes most of a run's time.
     side_lines = math.ceil(near) + EXTRA_LINES
     orders = np.arange(-side_lines, side_lines + 1)
-    lines = np.array(
-        [
-            abs(
-                np.vdot(
-                    np.exp(2j * np.pi * (carrier_hz + order * tone_hz) * seconds),
-                    iq * window,
-                )
-            )
-            for order in orders
-        ]
-    ) / np.sum(window)
+    step = np.exp(-1j * tone_hz * radians)
+    shifted = at_dc * np.conj(step) ** side_lines
+    found = []
+    for _ in orders:
+        found.append(abs(np.sum(shifted)))
+        shifted *= step
+    lines = np.array(found) / np.sum(window)
 
     def model(
         order: npt.NDArray[np.int_], index: float, scale: float
