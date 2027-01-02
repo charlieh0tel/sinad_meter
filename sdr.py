@@ -122,9 +122,21 @@ class Receiver:
                 "frequency_hz": device.getFrequency(rx, channel.index),
                 "sample_rate": device.getSampleRate(rx, channel.index),
                 "gain_db": device.getGain(rx, channel.index),
+                "rf_hz": device.getFrequency(rx, channel.index, "RF"),
+                "dsp_hz": device.getFrequency(rx, channel.index, "BB"),
+                "dc_offset_tracking": device.getDCOffsetMode(rx, channel.index),
+                "iq_balance_tracking": device.getIQBalanceMode(rx, channel.index),
             }
             for channel in self.channels
         ]
+
+    def set_gain(self, gain_db: float) -> None:
+        """Change every channel's gain; raises SdrError unless it took."""
+        rx = self._soapy.SOAPY_SDR_RX
+        for channel in self.channels:
+            self._device.setGain(rx, channel.index, gain_db)
+            if (actual := self._device.getGain(rx, channel.index)) != gain_db:
+                raise SdrError(f"gain reads {actual} dB, not {gain_db}")
 
     def sensor(self, name: str) -> str | None:
         """A device sensor's reading, or None if the device has none by
