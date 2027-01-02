@@ -106,7 +106,9 @@ For MOD EXT's response at PL frequencies, a 67.0 Hz tone nulls at
 
 Serves Phases 2 and 3: the SMB100A or the B210's transmitter as the
 source, the SSA and the B210's receiver as the receivers.  S1 is the
-bench's one resistive splitter (ZFRSC-42, 6 dB between any two ports).
+bench's one resistive splitter (ZFRSC-42, 6 dB between any two ports,
+so its ports are interchangeable; cabled as drawn: S from the
+SMB100A's pad, 1 to the SSA, 2 to S2's IN).
 S2 is a Mini-Circuits ZFDC-20-4-S+ directional coupler (1 to 1000 MHz,
 19.5 +/-0.5 dB coupling, 0.4 dB main-line loss, 27 dB directivity
 typical, 23 dB above 500 MHz, 2 W maximum), cabled by role: S1 into
