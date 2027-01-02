@@ -49,6 +49,7 @@ REFERENCE_DBM = -20.0
 ATTENUATION_DB = 10
 # With RF off the SSA must read no more than this: 20 dB under the carrier
 # 0.1 % off the null.
+CAPTURE_TRIES = 3
 MAX_LEAKAGE_DBM = -100.0
 # The unmodulated carrier at the SSA: 12 dB under LEVEL_DBM, nominal, and
 # up to this much from that by cable loss.  Further off, it was not found.
@@ -237,11 +238,16 @@ def find_carrier(
 
 
 def capture(rx: sdr.Receiver, samples: int) -> npt.NDArray[np.complex64]:
-    """I/Q from the one channel, refused if it overloaded the SDR."""
-    [iq] = rx.capture(samples)
-    if (peak := float(np.max(np.abs(iq.view(np.float32))))) > level_sweep.MAX_PEAK:
-        raise setup_a.BenchError(f"peak {peak:.2f} of full scale: overload")
-    return iq
+    """I/Q from the one channel, which did not overload the SDR.  Bursts from
+    elsewhere do at times near 927 MHz, so an overload is captured again,
+    CAPTURE_TRIES in all."""
+    for _ in range(CAPTURE_TRIES):
+        [iq] = rx.capture(samples)
+        peak = float(np.max(np.abs(iq.view(np.float32))))
+        if peak <= level_sweep.MAX_PEAK:
+            return iq
+        print(f"capture dropped: peak {peak:.2f} of full scale", file=sys.stderr)
+    raise setup_a.BenchError(f"overload in all of {CAPTURE_TRIES} captures")
 
 
 def measure_null(
