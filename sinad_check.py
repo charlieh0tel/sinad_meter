@@ -31,7 +31,7 @@ SINADS_DB = (6.99, 12.3, 20.04, 30.46)
 SECONDS_HZ = (3000.0, 2000.0, 1500.0)
 # One waveform holds whole periods of every tone.
 ARB_S = 2e-3
-ARB_POINTS = 500
+ARB_RATE = 250e3
 ARB_NAME = "AUDIO"
 PL_TONES_HZ = (67.0, 100.0, 250.3)
 PL_SHARE = 0.2
@@ -49,9 +49,11 @@ def sinad_for(ratio: float) -> float:
     return 10 * math.log10(1 + 1 / ratio**2) if ratio else math.inf
 
 
-def two_tones(ratio: float, second_hz: float) -> npt.NDArray[np.float64]:
-    """1 kHz and a second tone, over ARB_S."""
-    t = np.arange(ARB_POINTS) * ARB_S / ARB_POINTS
+def two_tones(
+    ratio: float, second_hz: float, seconds: float = ARB_S
+) -> npt.NDArray[np.float64]:
+    """1 kHz and a second tone, at ARB_RATE."""
+    t = np.arange(round(seconds * ARB_RATE)) / ARB_RATE
     first = np.sin(2 * np.pi * fm.REFERENCE_TONE_HZ * t)
     return np.asarray(first + ratio * np.sin(2 * np.pi * second_hz * t), np.float64)
 
