@@ -599,7 +599,21 @@ worst error against the set SINAD:
   wide, from 926.3 to 926.8 MHz; none in 15 s at 146.52 MHz.  Their
   source and way in are not known.  One reached 0.93 of full scale and
   the capture was refused; the scripts now take such a capture again, up
-  to three times, and say so.  A weaker burst passes unseen.
+  to three times, and say so.
+
+**Those runs had no channel filter**, and a repeat without the SSA showed
+the need: of 76 readings at both carriers, one at 927 MHz was 0.2 dB for
+20.04, with no warning.  Another, saved, read 16.3 dB: a 15 ms burst 200
+kHz below the carrier, 2.45 times its level, had taken the discriminator.
+The same samples through a 50 kHz channel filter read 20.05 dB.
+
+Repeated the same day with that filter and a check that the level is
+steady within 2% (`modulation_check.py --no-ssa`): all 72 readings with a
+set SINAD are within 0.014 dB of it, and 0.02 dB with de-emphasis on.
+Three captures, all at 927 MHz, were dropped for a level that varied by
+2.2 to 5.0%, and taken again.  A steady signal in the channel under 2% of
+the carrier still passes unseen.  The deviation, offset and residual FM
+runs of Phase 2 have not been repeated with the filter.
 
 Of this phase, only item 5, the B210's transmitter, is left.
 
