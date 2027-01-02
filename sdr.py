@@ -8,6 +8,7 @@
 
 import importlib
 import sys
+import time
 from collections.abc import Sequence
 from dataclasses import dataclass
 from types import TracebackType
@@ -29,6 +30,12 @@ START_DELAY_NS = 100_000_000
 # microseconds, and the most reads spent emptying it.
 DRAIN_TIMEOUT_US = 20_000
 MAX_DRAIN_READS = 10_000
+# The clock source that is the SDR's own, with nothing to lock to.
+INTERNAL_CLOCK = "internal"
+# How long the SDR may take to lock to any other, and how often to look,
+# in seconds.
+LOCK_TIMEOUT_S = 10.0
+LOCK_POLL_S = 0.2
 
 
 class SdrError(RuntimeError):
@@ -98,6 +105,8 @@ class Receiver:
         device = self._device
         if self.clock_source is not None:
             device.setClockSource(self.clock_source)
+            if self.clock_source != INTERNAL_CLOCK:
+                self._await_lock()
         for channel in self.channels:
             device.setSampleRate(rx, channel.index, self.tuning.sample_rate)
             device.setAntenna(rx, channel.index, channel.antenna)
@@ -109,6 +118,19 @@ class Receiver:
         self._stream = device.setupStream(
             rx, self._soapy.SOAPY_SDR_CF32, [channel.index for channel in self.channels]
         )
+
+    def _await_lock(self) -> None:
+        """Waits for the SDR to lock to its reference, whether or not that
+        reference is itself locked to GPS.  Raises SdrError if it does not,
+        or cannot be asked."""
+        deadline = time.monotonic() + LOCK_TIMEOUT_S
+        while (locked := self.sensor("ref_locked")) != "true":
+            if locked is None or time.monotonic() > deadline:
+                raise SdrError(
+                    f"not locked to the {self.clock_source} reference:"
+                    f" ref_locked reads {locked}"
+                )
+            time.sleep(LOCK_POLL_S)
 
     def actual(self) -> list[dict[str, object]]:
         """What the device reports for each channel, to record with a
