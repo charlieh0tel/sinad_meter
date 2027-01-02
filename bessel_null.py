@@ -307,13 +307,14 @@ def measure_null(
 @contextmanager
 def receiving(
     gen: rs_smb100a.RhodeSchwarzSMB100A,
-    ssa: siglent_ssa3000x.SiglentSSA3000X,
+    ssa: siglent_ssa3000x.SiglentSSA3000X | None,
     frequency_hz: float,
     sdr_args: str,
     clock_source: str = setup_a.SDR_CLOCK,
 ) -> Generator[sdr.Receiver, None, None]:
     """The SDR receiving the SMB100A, whose RF is on only meanwhile, once
-    the SSA has shown that nothing else is at frequency_hz."""
+    the SSA has shown that nothing else is at frequency_hz.  With no SSA, as
+    when it is not in spectrum mode, that is not checked."""
     tuning = sdr.Tuning(
         frequency_hz - level_sweep.TUNING_OFFSET_HZ,
         level_sweep.SAMPLE_RATE,
@@ -326,10 +327,13 @@ def receiving(
         setup_a.set_level(gen, LEVEL_DBM)
         # With the SDR receiving, as it will be.
         rx.capture(level_sweep.SAMPLES)
-        _, leakage_dbm = find_carrier(ssa, frequency_hz)
-        print(f"{frequency_hz / 1e6:g} MHz, RF off: {leakage_dbm:.1f} dBm")
-        if leakage_dbm > MAX_LEAKAGE_DBM:
-            raise setup_a.BenchError("too much signal with RF off")
+        if ssa is None:
+            print(f"{frequency_hz / 1e6:g} MHz, RF off: not checked")
+        else:
+            _, leakage_dbm = find_carrier(ssa, frequency_hz)
+            print(f"{frequency_hz / 1e6:g} MHz, RF off: {leakage_dbm:.1f} dBm")
+            if leakage_dbm > MAX_LEAKAGE_DBM:
+                raise setup_a.BenchError("too much signal with RF off")
         try:
             gen.set_output(True)
             yield rx
