@@ -70,7 +70,7 @@ residual FM or SINAD is taken from it.
 | Deviation, single tone | Carrier null seen by the SSA in spectrum mode (fully independent) | About 0.1%, fitted as below | |
 | Deviation, single tone | Bessel fit of line levels in an FFT of our I/Q | About 0.1% | Shares the SDR's filter, DC spike, image and clock; independent of the demodulator only |
 | Deviation, single tone | SSA modulation analyzer, 3 kHz low-pass | -0.1 to -0.3% [ee] | At a 10 kHz low-pass it reads +0.7 to +1.1%, and 1 to 3% low with PL [ee] |
-| Deviation | SMB100A internal FM setting | +0.04 to +0.15%, once null-checked [ee] | External FM, until nulled separately |
+| Deviation | SMB100A internal FM setting | -0.01 to +0.09%, by our nulls | External FM, which is 0.4 to 0.6% low |
 | Deviation sign | A known carrier step, and an asymmetric waveform (see Phase 1) | Exact | |
 | Carrier offset, steps | The SMB100A stepped +/-1 kHz on its own oscillator: the difference is exact to its ppm error times the step, about 1 mHz | Arithmetic, tuning readback and sign | Absolute offset |
 | Carrier offset, absolute | Later (Phase 7): the TinyGTC, a counter on its own GPS, reading the SMB100A's internal 10 MHz | To its resolution over the gate | Until then, absolute offset is checked against one reference only, and labeled so |
@@ -405,6 +405,40 @@ the SMB100A at -10 dBm.
 4. **SMB100A external FM, nulled.**  The same with a 33512B sine into
    MOD EXT, at each deviation setting used in Phase 3, and the higher
    zeros with 67.0 Hz for MOD EXT's low-frequency response.
+
+   Done 2027-01-01 (`external_fm.py`, and with `--pl`), two runs, the
+   33512B's drive fixed at 1 V peak and the SMB100A's setting stepped.
+   The actual deviation against that set:
+
+   | Carrier | Deviation by tone | SSA null | I/Q lines |
+   | --- | --- | --- | --- |
+   | 146.52 MHz | 369.8 Hz by 67.0 Hz | -0.56% | -0.58% |
+   | 146.52 MHz | 579.8 Hz by 67.0 Hz | -0.56% | -0.58% |
+   | 146.52 MHz | 3 kHz by 1247.5 Hz | -0.47% | -0.44% |
+   | 146.52 MHz | 5 kHz by 2079.2 Hz | -0.40% | -0.37% |
+   | 927 MHz | 1.5 kHz by 623.7 Hz | -0.48% | -0.46% |
+   | 927 MHz | 2.5 kHz by 1039.6 Hz | -0.47% | -0.45% |
+
+   These repeat within 0.01%.  So **external FM is 0.4 to 0.6% low**,
+   the drive's own error included, and MOD EXT at 67 Hz is within 0.1%
+   of 1 kHz: flat enough for PL deviation to 1%.  Internal FM at 67 Hz
+   reads -0.01%, so the method is not the cause.  The two columns differ
+   by up to 0.03%, which a third harmonic as seen here, 66 dB down, is
+   enough to cause by simulation.
+
+   Everything but the tone in 300 to 3000 Hz, de-emphasis off, a 1 kHz
+   tone on external FM, the worse of two runs:
+
+   | Carrier | Deviation | Residual | SINAD limit | Highest SINAD target |
+   | --- | --- | --- | --- | --- |
+   | 146.52 MHz | 3 kHz | 2.8 Hz rms | 57 dB | 41 dB |
+   | 146.52 MHz | 5 kHz | 4.4 Hz rms | 58 dB | 41 dB |
+   | 927 MHz | 1.5 kHz | 7.0 Hz rms | 43 dB | 27 dB |
+   | 927 MHz | 2.5 kHz | 7.2 Hz rms | 47 dB | 31 dB |
+
+   At 146.52 MHz the limit is now the second harmonic, 59 dB down: on
+   internal FM it is 84 dB or more.  Whether it is the 33512B's or MOD
+   EXT's is not known.
 5. **Deviation and sign from I/Q.**  Each deviation within 0.5% of the
    null, then the asymmetric waveform of Phase 1 item 2 on the bench.
    The direction from a known carrier step: the SMB100A at +1 kHz reads
