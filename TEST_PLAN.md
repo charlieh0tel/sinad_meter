@@ -125,7 +125,11 @@ pad, and a standing 6 dB pad between the SMB100A's RF OUT and S1.  The
 TX pad and the coupling are shared by the two paths through TX/RX (the
 SMB100A into it, the B210 out of it to the SSA), so they trade the
 B210's margin at the SSA against TX/RX's margin under -15 dBm; the
-pad on the SMB100A's side is the one that buys both.  It also gives S1
+pad on the SMB100A's side is the one that buys both.  With the 6 dB
+pad there, a TX pad of T dB puts at most -17.5 - T dBm into TX/RX
+from the SMB100A's maximum, and the gate needs the B210 at T - 1.5 dBm
+or more: since pads of 1 to 10 dB are on hand, T can be picked once
+from the B210's measured output, and then stays.  It also gives S1
 a steady match whether the SMB100A's output is on or off.
 
 ![Setup A: the standing cabling](images/setup_a.svg)
@@ -471,12 +475,11 @@ and addresses stay in `work/`, not in the repository.
 2. Which machine the SDR is on.
 3. The SINAD audio band-pass (TODO.md).
 4. Peak deviation's bandwidth and detector (proposed above).
-5. Which pads are on hand: Setup A needs three 10 dB pads (or a
-   30 dB) and two 6 dB pads, plus adapters from the ZFDC-20-4-S+'s SMA
-   to the bench's coax and a banana-to-BNC adapter for the 2015.  With
-   only one 6 dB pad, a 10 dB pad on the SMB100A's side works: the SSA
-   then gets -26 dBm from the SMB100A at -10 dBm, and TX/RX at most
-   -27.5 dBm.
+5. Pads on hand: 1 to 10 dB.  Setup A needs 30 dB for the RX pad (any
+   stack), 6 dB for the TX pad and 6 dB on the SMB100A's side (5 to
+   7 dB works there), plus adapters from the ZFDC-20-4-S+'s SMA to the
+   bench's coax and a banana-to-BNC adapter for the 2015.  How many of
+   each value, to be confirmed.
 6. DCS as well as CTCSS: later.
 7. The repeater: where its RF can be sampled, at what coupling and
    power, and whether its receiver is tested too.
