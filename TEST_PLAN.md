@@ -387,6 +387,21 @@ the SMB100A at -10 dBm.
    -22 dBm), or the TX LO is tuned well away.  Then each deviation in the table, by
    the SSA and by the Bessel fit of the I/Q.  This gives the
    generator's actual deviation for the rest of the plan.
+
+   Done 2027-01-01 (`bessel_null.py`) at the carriers Phase 3 uses each
+   deviation on, 11 steps of 0.2%.  The actual deviation against that
+   set, over two runs or more:
+
+   | Carrier | Set | SSA null | I/Q lines |
+   | --- | --- | --- | --- |
+   | 146.52 MHz | 3 kHz | +0.02% | +0.02% |
+   | 146.52 MHz | 5 kHz | +0.09% | +0.09% |
+   | 927 MHz | 1.5 kHz | -0.00% | -0.01% |
+   | 927 MHz | 2.5 kHz | +0.01% | +0.01% |
+
+   The two agree, and each repeats, within 0.01%.  With RF off the SSA
+   read no more than -108 dBm.  Not nulled: 2.5 kHz at 146.52 MHz, 3 and
+   5 kHz at 927 MHz.
 4. **SMB100A external FM, nulled.**  The same with a 33512B sine into
    MOD EXT, at each deviation setting used in Phase 3, and the higher
    zeros with 67.0 Hz for MOD EXT's low-frequency response.
