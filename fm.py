@@ -32,9 +32,72 @@ MAX_BANDWIDTH_FRACTION = 1 / 16
 # Land mobile de-emphasis, and the tone its gain is stated relative to.
 DEEMPHASIS_S = 750e-6
 REFERENCE_TONE_HZ = 1000.0
+# What select_channel() passes flat, the transition either side of that, and
+# the least sample rate it gives: enough for 15 kHz of audio.
+CHANNEL_WIDTH_HZ = 50e3
+CHANNEL_TRANSITION_HZ = 15e3
+CHANNEL_RATE_HZ = 240e3
 # What audio() keeps, and the least sample rate it gives.
 AUDIO_LOWPASS_HZ = 7.5e3
 AUDIO_RATE_HZ = 48e3
+
+
+def select_channel(
+    iq: npt.NDArray[np.complexfloating],
+    sample_rate: float,
+    center_hz: float,
+    *,
+    width_hz: float = CHANNEL_WIDTH_HZ,
+) -> tuple[npt.NDArray[np.complex128], float]:
+    """
+    The I/Q of one channel, center_hz moved to 0 Hz, and its sample rate:
+    the one given over a whole number, and no less than CHANNEL_RATE_HZ
+    unless that one is.
+
+    A discriminator follows the strongest signal it is given, wherever that
+    is, so anything else received must be taken out before it.  The channel
+    is flat over width_hz and ATTENUATION_DB down CHANNEL_TRANSITION_HZ
+    past its edges.  A signal inside it stays: level_variation() shows one.
+
+    Raises ValueError if the channel does not fit in the sample rate, or
+    the record is shorter than the filter.
+    """
+    edge = width_hz / 2 + CHANNEL_TRANSITION_HZ
+    if abs(center_hz) + edge > sample_rate / 2:
+        raise ValueError(
+            f"a {width_hz} Hz channel at {center_hz} Hz does not fit in"
+            f" {sample_rate} Hz"
+        )
+    numtaps, beta = scipy.signal.kaiserord(
+        ATTENUATION_DB, CHANNEL_TRANSITION_HZ / (sample_rate / 2)
+    )
+    numtaps |= 1
+    if len(iq) < numtaps:
+        raise ValueError(
+            f"{len(iq)} samples is too short for the {numtaps}-tap channel filter"
+        )
+    taps = scipy.signal.firwin(
+        numtaps,
+        (width_hz + CHANNEL_TRANSITION_HZ) / 2,
+        window=("kaiser", beta),
+        fs=sample_rate,
+    )
+    step = max(1, int(sample_rate // CHANNEL_RATE_HZ))
+    shifted = iq * np.exp(-2j * np.pi * center_hz / sample_rate * np.arange(len(iq)))
+    channel = scipy.signal.oaconvolve(shifted, taps, mode="valid")[::step]
+    return np.asarray(channel, np.complex128), sample_rate / step
+
+
+def level_variation(iq: npt.NDArray[np.complexfloating]) -> float:
+    """
+    The furthest the level goes from its median, as a fraction of it.
+
+    FM leaves a carrier's level steady, so this is noise or another signal:
+    one a tenth of the carrier's amplitude makes it 0.1.
+    """
+    level = np.abs(iq)
+    median = float(np.median(level))
+    return float(np.max(np.abs(level - median))) / median
 
 
 def discriminate(
