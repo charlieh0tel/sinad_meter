@@ -118,7 +118,7 @@ class Deviation:
     audio_bandwidth_hz: float
 
 
-def _audio(
+def demodulate(
     iq: npt.NDArray[np.complexfloating], sample_rate: float, audio_bandwidth_hz: float
 ) -> tuple[float, npt.NDArray[np.float64]]:
     """The carrier's offset, and the frequency about it, low-passed."""
@@ -158,7 +158,7 @@ def measure_deviation(
     Raises ValueError if the audio bandwidth is more than a sixteenth of
     the sample rate, or the record is too short for the filter.
     """
-    offset, audio = _audio(iq, sample_rate, audio_bandwidth_hz)
+    offset, audio = demodulate(iq, sample_rate, audio_bandwidth_hz)
     return Deviation(
         offset_hz=offset,
         peak_positive_hz=_peak(audio),
@@ -191,7 +191,7 @@ def measure_block_peaks(
     Raises ValueError as measure_deviation() does, and if the record holds
     no whole block.
     """
-    _, audio = _audio(iq, sample_rate, audio_bandwidth_hz)
+    _, audio = demodulate(iq, sample_rate, audio_bandwidth_hz)
     size = round(block_s * sample_rate)
     count = len(audio) // size
     if count == 0:
