@@ -1,8 +1,12 @@
+from typing import cast
+
 import numpy as np
+import numpy.typing as npt
 import pytest
 import scipy.special
 
 import bessel_null
+import sdr
 import setup_a
 
 RATE = 1e6
@@ -53,3 +57,27 @@ def test_index_from_the_lines(off: float, tone_hz: float, near: float) -> None:
     iq = 0.3 * np.exp(1j * phase) + noise[0] + 1j * noise[1]
     measured = bessel_null.line_index(iq, RATE, tone_hz, near)
     assert measured == pytest.approx(index, rel=2e-4)
+
+
+class FakeReceiver:
+    """Gives captures of these peaks, in turn."""
+
+    def __init__(self, *peaks: float) -> None:
+        self.peaks = list(peaks)
+
+    def capture(self, samples: int) -> list[npt.NDArray[np.complex64]]:
+        return [np.full(samples, self.peaks.pop(0), np.complex64)]
+
+
+def test_an_overloaded_capture_is_taken_again(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    rx = cast(sdr.Receiver, FakeReceiver(0.93, 0.2))
+    assert bessel_null.capture(rx, 10)[0] == pytest.approx(0.2)
+    assert "peak 0.93" in capsys.readouterr().err
+
+
+def test_a_lasting_overload_is_refused() -> None:
+    rx = cast(sdr.Receiver, FakeReceiver(*[0.93] * bessel_null.CAPTURE_TRIES))
+    with pytest.raises(setup_a.BenchError, match="overload"):
+        bessel_null.capture(rx, 10)
