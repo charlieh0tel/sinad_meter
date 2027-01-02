@@ -41,12 +41,15 @@ def test_noise_is_not_a_null() -> None:
         bessel_null.fit_null(index, amplitude)
 
 
-@pytest.mark.parametrize("index", [2.38, bessel_null.NULL_INDEX, 2.43])
-@pytest.mark.parametrize("tone_hz", [623.8, 2079.2])
-def test_index_from_the_lines(index: float, tone_hz: float) -> None:
-    t = np.arange(bessel_null.SAMPLES) / RATE
+@pytest.mark.parametrize("off", [0.99, 1.0, 1.01])
+@pytest.mark.parametrize(
+    ("tone_hz", "near"), [(623.8, 2.4048), (2079.2, 2.4048), (67.0, 8.6537)]
+)
+def test_index_from_the_lines(off: float, tone_hz: float, near: float) -> None:
+    index = off * near
+    t = np.arange(1 << 18) / RATE
     phase = 2 * np.pi * 250_013.7 * t + index * np.sin(2 * np.pi * tone_hz * t + 1.0)
     noise = np.random.default_rng(1).normal(scale=1e-3, size=(2, len(t)))
     iq = 0.3 * np.exp(1j * phase) + noise[0] + 1j * noise[1]
-    measured = bessel_null.line_index(iq, RATE, tone_hz)
+    measured = bessel_null.line_index(iq, RATE, tone_hz, near)
     assert measured == pytest.approx(index, rel=2e-4)

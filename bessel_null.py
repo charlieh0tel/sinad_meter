@@ -11,7 +11,7 @@
 import argparse
 import math
 import sys
-from collections.abc import Generator
+from collections.abc import Callable, Generator, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass
 
@@ -35,24 +35,18 @@ import setup_a
 LEVEL_DBM = -10.0
 # The first zero of J0: the index of modulation at the null.
 NULL_INDEX = float(scipy.special.jn_zeros(0, 1)[0])
-# Carrier, and the deviations the plan uses there.
-DEVIATIONS_HZ = ((146.52e6, (3000.0, 5000.0)), (927e6, (1500.0, 2500.0)))
 # The deviation's steps, as fractions of the nominal.
 STEPS = tuple(float(step) for step in np.linspace(-0.01, 0.01, 11))
-SAMPLES = 1 << 18
-# The lines fitted in the I/Q: the carrier and this many either side.
-SIDE_LINES = 6
+# The lines fitted in the I/Q: the carrier and, either side, this many
+# more than the index of modulation.
+EXTRA_LINES = 4
 
 # The SSA finds the carrier in the wide span, as the two instruments' own
 # references may differ by parts in 10^7, and measures it in the narrow.
 FIND_SPAN_HZ = 5000.0
-SPAN_HZ = 500.0
-RBW_HZ = 30.0
+FIND_RBW_HZ = 30.0
 REFERENCE_DBM = -20.0
 ATTENUATION_DB = 10
-# The carrier is the trace's largest point this close to where it was
-# found unmodulated.
-CARRIER_HALF_HZ = 10.0
 # With RF off the SSA must read no more than this: 20 dB under the carrier
 # 0.1 % off the null.
 MAX_LEAKAGE_DBM = -100.0
@@ -62,6 +56,40 @@ CARRIER_DBM = -22.0
 CARRIER_TOLERANCE_DB = 10.0
 # How far the fitted scale may be from 1.
 SCALE_TOLERANCE = 0.02
+
+
+@dataclass(frozen=True)
+class Null:
+    """A null of the carrier to step through, and how finely to look."""
+
+    tone_hz: float
+    # The zero of J0, as an index of modulation.
+    index: float = NULL_INDEX
+    span_hz: float = 500.0
+    rbw_hz: float = 30.0
+    # The carrier is the trace's largest point this close to where it was
+    # found unmodulated.
+    carrier_half_hz: float = 10.0
+    samples: int = 1 << 18
+
+    @property
+    def deviation_hz(self) -> float:
+        return self.index * self.tone_hz
+
+
+def first_null(deviation_hz: float) -> Null:
+    """The first null, by the tone that puts it at a deviation."""
+    return Null(tone_hz=round(deviation_hz / NULL_INDEX, 1))
+
+
+# Carrier, and the deviations the plan uses there.
+NULLS = (
+    (146.52e6, (first_null(3000.0), first_null(5000.0))),
+    (927e6, (first_null(1500.0), first_null(2500.0))),
+)
+
+# Sets FM by a tone at a rate and deviation, returning the deviation set.
+Modulate = Callable[[rs_smb100a.RhodeSchwarzSMB100A, float, float], float]
 
 
 @dataclass(frozen=True)
@@ -76,7 +104,9 @@ class NullFit:
 
 
 def fit_null(
-    index_set: npt.NDArray[np.float64], amplitude: npt.NDArray[np.float64]
+    index_set: npt.NDArray[np.float64],
+    amplitude: npt.NDArray[np.float64],
+    null_index: float = NULL_INDEX,
 ) -> NullFit:
     """Fits J0 to a carrier's amplitude, relative to the unmodulated one,
     at each index of modulation set.  The fit is to power, which needs no
@@ -92,7 +122,7 @@ def fit_null(
 
     # Start from the lowest point.  The weights make the amplitudes, not
     # the powers, equally uncertain.
-    start = NULL_INDEX / float(index_set[np.argmin(amplitude)]) - 1
+    start = null_index / float(index_set[np.argmin(amplitude)]) - 1
     try:
         values, covariance = scipy.optimize.curve_fit(
             model, index_set, amplitude**2, p0=(start, 1.0, 0.0), sigma=amplitude
@@ -110,16 +140,20 @@ def fit_null(
 
 
 def line_index(
-    iq: npt.NDArray[np.complexfloating], sample_rate: float, tone_hz: float
+    iq: npt.NDArray[np.complexfloating],
+    sample_rate: float,
+    tone_hz: float,
+    near: float = NULL_INDEX,
 ) -> float:
-    """The index of modulation by one tone, fitted to the carrier's and
-    SIDE_LINES sidebands' powers either side: amplitudes have a kink at the
-    null, which stops the fit.  Good near NULL_INDEX."""
+    """The index of modulation by one tone, known to be near `near`, fitted
+    to the powers of the carrier and its sidebands: amplitudes have a kink
+    at the null, which stops the fit."""
     steps = fm.discriminate(iq, sample_rate)
     carrier_hz = float(np.average(steps, weights=np.hanning(len(steps))))
     window = np.hanning(len(iq))
     seconds = np.arange(len(iq)) / sample_rate
-    orders = np.arange(-SIDE_LINES, SIDE_LINES + 1)
+    side_lines = math.ceil(near) + EXTRA_LINES
+    orders = np.arange(-side_lines, side_lines + 1)
     lines = np.array(
         [
             abs(
@@ -139,7 +173,7 @@ def line_index(
         return scale * amplitude**2
 
     values, _ = scipy.optimize.curve_fit(
-        model, orders, lines**2, p0=(NULL_INDEX, float(np.sum(lines**2)))
+        model, orders, lines**2, p0=(near, float(np.sum(lines**2)))
     )
     return float(values[0])
 
@@ -161,7 +195,10 @@ def analyzer() -> Generator[siglent_ssa3000x.SiglentSSA3000X, None, None]:
 
 
 def tune_analyzer(
-    ssa: siglent_ssa3000x.SiglentSSA3000X, center_hz: float, span_hz: float
+    ssa: siglent_ssa3000x.SiglentSSA3000X,
+    center_hz: float,
+    span_hz: float,
+    rbw_hz: float,
 ) -> None:
     ssa.set_sweep(
         Sweep(
@@ -169,8 +206,8 @@ def tune_analyzer(
             reference_level_dBm=REFERENCE_DBM,
             detector=Detector.POSITIVE_PEAK,
             attenuation_dB=ATTENUATION_DB,
-            resolution_bandwidth_hz=RBW_HZ,
-            video_bandwidth_hz=RBW_HZ,
+            resolution_bandwidth_hz=rbw_hz,
+            video_bandwidth_hz=rbw_hz,
         )
     )
 
@@ -192,83 +229,122 @@ def read_carrier(
     )
 
 
+def find_carrier(
+    ssa: siglent_ssa3000x.SiglentSSA3000X, frequency_hz: float
+) -> tuple[float, float]:
+    """The carrier's frequency and level, looked for near frequency_hz."""
+    tune_analyzer(ssa, frequency_hz, FIND_SPAN_HZ, FIND_RBW_HZ)
+    return read_carrier(ssa, frequency_hz, FIND_SPAN_HZ / 2)
+
+
+def capture(rx: sdr.Receiver, samples: int) -> npt.NDArray[np.complex64]:
+    """I/Q from the one channel, refused if it overloaded the SDR."""
+    [iq] = rx.capture(samples)
+    if (peak := float(np.max(np.abs(iq.view(np.float32))))) > level_sweep.MAX_PEAK:
+        raise setup_a.BenchError(f"peak {peak:.2f} of full scale: overload")
+    return iq
+
+
 def measure_null(
     gen: rs_smb100a.RhodeSchwarzSMB100A,
     ssa: siglent_ssa3000x.SiglentSSA3000X,
     rx: sdr.Receiver,
     frequency_hz: float,
-    nominal_hz: float,
-) -> None:
-    tone_hz = round(nominal_hz / NULL_INDEX, 1)
-    gen.set_fm(rate_hz=tone_hz, deviation_hz=0.0)
-    tune_analyzer(ssa, frequency_hz, FIND_SPAN_HZ)
-    found_hz, _ = read_carrier(ssa, frequency_hz, FIND_SPAN_HZ / 2)
-    tune_analyzer(ssa, found_hz, SPAN_HZ)
-    carrier_hz, unmodulated_dbm = read_carrier(ssa, found_hz, SPAN_HZ / 2)
+    null: Null,
+    modulate: Modulate,
+) -> NullFit:
+    tone_hz = null.tone_hz
+    modulate(gen, tone_hz, 0.0)
+    found_hz, _ = find_carrier(ssa, frequency_hz)
+    tune_analyzer(ssa, found_hz, null.span_hz, null.rbw_hz)
+    carrier_hz, unmodulated_dbm = read_carrier(ssa, found_hz, null.span_hz / 2)
     if abs(unmodulated_dbm - CARRIER_DBM) > CARRIER_TOLERANCE_DB:
         raise setup_a.BenchError(
             f"SSA reads the carrier at {unmodulated_dbm:.1f} dBm, not {CARRIER_DBM}"
         )
     print(
-        f"{frequency_hz / 1e6:g} MHz, {nominal_hz:g} Hz by {gen.fm().rate_hz} Hz:"
+        f"{frequency_hz / 1e6:g} MHz, {null.deviation_hz:.1f} Hz by {tone_hz} Hz:"
         f" unmodulated {unmodulated_dbm:.2f} dBm at {carrier_hz - frequency_hz:+.1f} Hz"
+    )
+
+    def iq_error(deviation_hz: float) -> float:
+        iq = capture(rx, null.samples)
+        index = line_index(iq, level_sweep.SAMPLE_RATE, tone_hz, null.index)
+        return index * tone_hz / deviation_hz - 1
+
+    # The steps are centered on the null, by a first look with the SDR.
+    center_hz = null.deviation_hz / (
+        1 + iq_error(modulate(gen, tone_hz, round(null.deviation_hz, 1)))
     )
     set_hz, levels_db, iq_errors = [], [], []
     for step in STEPS:
-        gen.set_fm(rate_hz=tone_hz, deviation_hz=round(nominal_hz * (1 + step), 1))
-        deviation_hz = gen.fm().deviation_hz
-        _, dbm = read_carrier(ssa, carrier_hz, CARRIER_HALF_HZ)
-        [iq] = rx.capture(SAMPLES)
-        if (peak := float(np.max(np.abs(iq.view(np.float32))))) > level_sweep.MAX_PEAK:
-            raise setup_a.BenchError(f"peak {peak:.2f} of full scale: overload")
-        index = line_index(iq, level_sweep.SAMPLE_RATE, tone_hz)
+        deviation_hz = modulate(gen, tone_hz, round(center_hz * (1 + step), 1))
+        _, dbm = read_carrier(ssa, carrier_hz, null.carrier_half_hz)
         set_hz.append(deviation_hz)
         levels_db.append(dbm - unmodulated_dbm)
-        iq_errors.append(index * tone_hz / deviation_hz - 1)
+        iq_errors.append(iq_error(deviation_hz))
         print(
             f"  set {deviation_hz:7.1f} Hz  carrier {levels_db[-1]:6.2f} dB"
             f"  I/Q {iq_errors[-1]:+.3%}"
         )
-    fit = fit_null(np.array(set_hz) / tone_hz, 10 ** (np.array(levels_db) / 20))
+    fit = fit_null(
+        np.array(set_hz) / tone_hz, 10 ** (np.array(levels_db) / 20), null.index
+    )
     spread = float(np.std(iq_errors, ddof=1))
     print(
         f"  SSA null: deviation {fit.error:+.3%} +/- {fit.uncertainty:.3%} of that"
         f" set, scale {fit.scale:.4f}, floor {fit.floor:.1e}\n"
         f"  I/Q lines: {float(np.mean(iq_errors)):+.3%}, spread {spread:.3%}"
     )
+    return fit
 
 
-def run(sdr_args: str) -> None:
-    with setup_a.generator() as gen, analyzer() as ssa:
+@contextmanager
+def receiving(
+    gen: rs_smb100a.RhodeSchwarzSMB100A,
+    ssa: siglent_ssa3000x.SiglentSSA3000X,
+    frequency_hz: float,
+    sdr_args: str,
+) -> Generator[sdr.Receiver, None, None]:
+    """The SDR receiving the SMB100A, whose RF is on only meanwhile, once
+    the SSA has shown that nothing else is at frequency_hz."""
+    tuning = sdr.Tuning(
+        frequency_hz - level_sweep.TUNING_OFFSET_HZ,
+        level_sweep.SAMPLE_RATE,
+        level_sweep.GAIN_DB,
+    )
+    with sdr.Receiver(
+        sdr_args, [sdr.Channel(0, "RX2")], tuning, clock_source=setup_a.SDR_CLOCK
+    ) as rx:
+        gen.set_frequency(frequency_hz)
+        setup_a.set_level(gen, LEVEL_DBM)
+        # With the SDR receiving, as it will be.
+        rx.capture(level_sweep.SAMPLES)
+        _, leakage_dbm = find_carrier(ssa, frequency_hz)
+        print(f"{frequency_hz / 1e6:g} MHz, RF off: {leakage_dbm:.1f} dBm")
+        if leakage_dbm > MAX_LEAKAGE_DBM:
+            raise setup_a.BenchError("too much signal with RF off")
         try:
-            for frequency_hz, deviations_hz in DEVIATIONS_HZ:
-                tuning = sdr.Tuning(
-                    frequency_hz - level_sweep.TUNING_OFFSET_HZ,
-                    level_sweep.SAMPLE_RATE,
-                    level_sweep.GAIN_DB,
-                )
-                with sdr.Receiver(
-                    sdr_args,
-                    [sdr.Channel(0, "RX2")],
-                    tuning,
-                    clock_source=setup_a.SDR_CLOCK,
-                ) as rx:
-                    gen.set_frequency(frequency_hz)
-                    setup_a.set_level(gen, LEVEL_DBM)
-                    tune_analyzer(ssa, frequency_hz, FIND_SPAN_HZ)
-                    # With the SDR receiving, as it will be.
-                    rx.capture(SAMPLES)
-                    _, leakage_dbm = read_carrier(ssa, frequency_hz, FIND_SPAN_HZ / 2)
-                    print(f"{frequency_hz / 1e6:g} MHz, RF off: {leakage_dbm:.1f} dBm")
-                    if leakage_dbm > MAX_LEAKAGE_DBM:
-                        raise setup_a.BenchError("too much signal with RF off")
-                    gen.set_output(True)
-                    for nominal_hz in deviations_hz:
-                        measure_null(gen, ssa, rx, frequency_hz, nominal_hz)
-                    gen.set_output(False)
+            gen.set_output(True)
+            yield rx
         finally:
             gen.set_output(False)
             gen.set_fm_off()
+
+
+def internal_fm(
+    gen: rs_smb100a.RhodeSchwarzSMB100A, tone_hz: float, deviation_hz: float
+) -> float:
+    gen.set_fm(rate_hz=tone_hz, deviation_hz=deviation_hz)
+    return gen.fm().deviation_hz
+
+
+def run(sdr_args: str, plan: Sequence[tuple[float, Sequence[Null]]]) -> None:
+    with setup_a.generator() as gen, analyzer() as ssa:
+        for frequency_hz, nulls in plan:
+            with receiving(gen, ssa, frequency_hz, sdr_args) as rx:
+                for null in nulls:
+                    measure_null(gen, ssa, rx, frequency_hz, null, internal_fm)
 
 
 def main() -> int:
@@ -276,7 +352,7 @@ def main() -> int:
         description="Measure the SMB100A's FM deviation by Bessel nulls."
     )
     parser.add_argument("--sdr", default=setup_a.SDR_ARGS, help="SoapySDR device args")
-    run(parser.parse_args().sdr)
+    run(parser.parse_args().sdr, NULLS)
     return 0
 
 
