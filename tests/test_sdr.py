@@ -110,3 +110,27 @@ def test_several_channels_start_at_a_set_time(
     with receiver(channels) as rx:
         rx.capture(SAMPLES)
     assert device.starts == [start]
+
+
+@pytest.mark.parametrize("readings", [["true"], ["false", "false", "true"]])
+def test_waits_for_lock_to_a_reference(
+    device: FakeDevice, monkeypatch: pytest.MonkeyPatch, readings: list[str]
+) -> None:
+    monkeypatch.setattr(sdr, "LOCK_POLL_S", 0.0)
+    monkeypatch.setattr(device, "listSensors", lambda: ["ref_locked"], raising=False)
+    monkeypatch.setattr(device, "readSensor", lambda _: readings.pop(0), raising=False)
+    with sdr.Receiver("", [sdr.Channel(0, "RX2")], TUNING, clock_source="gpsdo"):
+        assert not readings
+
+
+@pytest.mark.parametrize("sensors", [[], ["ref_locked"]])
+def test_no_lock_is_refused(
+    device: FakeDevice, monkeypatch: pytest.MonkeyPatch, sensors: list[str]
+) -> None:
+    monkeypatch.setattr(sdr, "LOCK_TIMEOUT_S", 0.0)
+    monkeypatch.setattr(sdr, "LOCK_POLL_S", 0.0)
+    monkeypatch.setattr(device, "listSensors", lambda: sensors, raising=False)
+    monkeypatch.setattr(device, "readSensor", lambda _: "false", raising=False)
+    receiver = sdr.Receiver("", [sdr.Channel(0, "RX2")], TUNING, clock_source="gpsdo")
+    with pytest.raises(sdr.SdrError, match="not locked"), receiver:
+        pass
