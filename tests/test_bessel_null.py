@@ -6,6 +6,7 @@ import pytest
 import scipy.special
 
 import bessel_null
+import level_sweep
 import sdr
 import setup_a
 
@@ -81,3 +82,37 @@ def test_a_lasting_overload_is_refused() -> None:
     rx = cast(sdr.Receiver, FakeReceiver(*[0.93] * bessel_null.CAPTURE_TRIES))
     with pytest.raises(setup_a.BenchError, match="overload"):
         bessel_null.capture(rx, 10)
+
+
+def carrier(other: float) -> npt.NDArray[np.complex64]:
+    """A carrier where the bench tunes it, and another signal 5 kHz off."""
+    t = np.arange(1 << 16) / level_sweep.SAMPLE_RATE
+    at = 2j * np.pi * level_sweep.TUNING_OFFSET_HZ * t
+    iq = 0.2 * np.exp(at) * (1 + other * np.exp(2j * np.pi * 5e3 * t))
+    return iq.astype(np.complex64)
+
+
+class RecordedReceiver:
+    def __init__(self, *captures: npt.NDArray[np.complex64]) -> None:
+        self.captures = list(captures)
+
+    def capture(self, samples: int) -> list[npt.NDArray[np.complex64]]:
+        return [self.captures.pop(0)[:samples]]
+
+
+def test_another_signal_in_the_channel_is_reported_and_taken_again(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    rx = cast(sdr.Receiver, RecordedReceiver(carrier(0.1), carrier(0.0)))
+    iq, _ = bessel_null.capture_channel(rx, 1 << 16)
+    assert np.abs(iq) == pytest.approx(0.2, rel=1e-3)
+    assert "another signal" in capsys.readouterr().err
+
+
+def test_a_lasting_signal_in_the_channel_is_refused() -> None:
+    rx = cast(
+        sdr.Receiver,
+        RecordedReceiver(*[carrier(0.1)] * bessel_null.CAPTURE_TRIES),
+    )
+    with pytest.raises(setup_a.BenchError, match="unsteady"):
+        bessel_null.capture_channel(rx, 1 << 16)

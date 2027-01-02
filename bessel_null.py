@@ -49,8 +49,11 @@ REFERENCE_DBM = -20.0
 ATTENUATION_DB = 10
 # With RF off the SSA must read no more than this: 20 dB under the carrier
 # 0.1 % off the null.
-CAPTURE_TRIES = 3
 MAX_LEAKAGE_DBM = -100.0
+CAPTURE_TRIES = 3
+# The bench's carriers are strong enough that their level stays within 0.4 %;
+# a burst 200 kHz away at 2.5 times the carrier left 8 % in the channel.
+MAX_LEVEL_VARIATION = 0.02
 # The unmodulated carrier at the SSA: 12 dB under LEVEL_DBM, nominal, and
 # up to this much from that by cable loss.  Further off, it was not found.
 CARRIER_DBM = -22.0
@@ -248,6 +251,25 @@ def capture(rx: sdr.Receiver, samples: int) -> npt.NDArray[np.complex64]:
             return iq
         print(f"capture dropped: peak {peak:.2f} of full scale", file=sys.stderr)
     raise setup_a.BenchError(f"overload in all of {CAPTURE_TRIES} captures")
+
+
+def capture_channel(
+    rx: sdr.Receiver, samples: int
+) -> tuple[npt.NDArray[np.complex128], float]:
+    """The carrier's channel, at 0 Hz, and its sample rate.  A capture with
+    another signal in the channel is reported and taken again, as capture()
+    does for an overload."""
+    for _ in range(CAPTURE_TRIES):
+        iq, rate = fm.select_channel(
+            capture(rx, samples), level_sweep.SAMPLE_RATE, level_sweep.TUNING_OFFSET_HZ
+        )
+        if (variation := fm.level_variation(iq)) <= MAX_LEVEL_VARIATION:
+            return iq, rate
+        print(
+            f"capture dropped: level varies {variation:.1%}, another signal?",
+            file=sys.stderr,
+        )
+    raise setup_a.BenchError(f"level unsteady in all of {CAPTURE_TRIES} captures")
 
 
 def measure_null(
