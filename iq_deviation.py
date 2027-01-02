@@ -18,7 +18,7 @@ import sdr
 import setup_a
 
 RATE = level_sweep.SAMPLE_RATE
-# The plan's proposals, wide and narrow, still to be decided.
+# The plan's, for wide and narrow channels.
 AUDIO_BANDWIDTHS_HZ = (15e3, 7.5e3)
 BLOCK_S = 0.1
 SAMPLES = 2 << 20
